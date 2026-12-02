@@ -1,9 +1,7 @@
 # 💵 MONEE
  MONEE là ứng dụng web tích hợp trí tuệ nhân tạo chạy trực tiếp trên trình duyệt (TensorFlow.js & Teachable Machine), giúp nhận diện nhanh mệnh giá tiền Việt Nam (VND) cùng 4 ngoại tệ phổ biến (USD, EUR, JPY, KRW), tự động quy đổi sang VND theo tỷ giá cập nhật và hỗ trợ người khiếm thị bằng giọng nói tiếng Việt.
  
--**Website:**  
--**Repository:** 
--**Website:** 
+-**Website:**  https://dhphuc2305.github.io/
 -**Repository:** (https://github.com/dhphuc2305/monee)
  
 ✨ Tính năng nổi bật
