@@ -1,0 +1,1866 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>CashScan AI — AI Nhận diện & Quy đổi Tiền tệ Đa quốc gia</title>
+<meta name="description" content="Ứng dụng web AI nhận diện và quy đổi tiền tệ đa quốc gia (VND, USD, EUR, JPY, KRW) chạy trực tiếp trên trình duyệt với TensorFlow.js, chế độ hỗ trợ người khiếm thị và Dashboard đánh giá mô hình." />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
+<!-- TensorFlow.js & Teachable Machine Image -->
+<script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@latest/dist/tf.min.js" defer></script>
+<script src="https://cdn.jsdelivr.net/npm/@teachablemachine/image@latest/dist/teachablemachine-image.min.js" defer></script>
+
+<style>
+/* ==================== DESIGN TOKENS ==================== */
+:root{
+  --chr:linear-gradient(110deg,#059669,#4f46e5 52%,#0284c7 88%);
+  --bg:#f8fafc;
+  --fg:#0f172a;
+  --mut:#475569;
+  --line:#e2e8f0;
+  --card:#ffffff;
+  --inv:#0f172a;
+  --invt:#f8fafc;
+  --em:#059669;
+  --em-soft:#ecfdf5;
+  --pri:#4f46e5;
+  --pri-soft:#eef2ff;
+  --warn:#d97706;
+  --warn-soft:#fffbeb;
+  --err:#dc2626;
+  --err-soft:#fef2f2;
+  --ease:cubic-bezier(.22,1,.36,1);
+  box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px);
+  padding-bottom:env(safe-area-inset-bottom,0px);
+}
+html{scroll-behavior:smooth;-webkit-text-size-adjust:100%}
+*{box-sizing:border-box;margin:0}
+body{
+  background:var(--bg);color:var(--fg);
+  font-family:'Be Vietnam Pro',system-ui,-apple-system,sans-serif;
+  line-height:1.55;overflow-x:hidden;max-width:100%;
+  transition:background .25s,color .25s;
+}
+a{color:inherit;text-decoration:none}
+button{font:inherit;cursor:pointer;color:inherit}
+.wrap{max-width:1140px;margin:0 auto;padding:0 20px}
+
+/* ==================== SCROLL PROGRESS ==================== */
+#pg{
+  position:fixed;top:0;left:0;right:0;height:3px;
+  background:var(--chr);transform:scaleX(0);transform-origin:0 50%;z-index:70;
+}
+
+/* ==================== HEADER ==================== */
+header{
+  position:sticky;top:env(safe-area-inset-top,0px);
+  background:rgba(248,250,252,.88);
+  backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);
+  border-bottom:1px solid var(--line);z-index:50;
+  transition:background .3s,box-shadow .3s;
+}
+header.sm{
+  background:rgba(255,255,255,.96);
+  box-shadow:0 12px 28px -20px rgba(15,23,42,.25);
+}
+header .wrap{
+  display:flex;align-items:center;justify-content:space-between;
+  min-height:62px;gap:10px;flex-wrap:wrap;padding-block:8px;
+  transition:min-height .3s var(--ease);
+}
+header.sm .wrap{min-height:54px}
+.logo{
+  display:flex;align-items:center;gap:10px;font-weight:800;
+  letter-spacing:.04em;font-size:15px;color:var(--fg);
+  background:none;border:0;padding:0;
+}
+nav.topnav{display:flex;align-items:center;gap:5px;flex-wrap:wrap}
+nav.topnav button{
+  border:1px solid transparent;background:transparent;color:var(--mut);
+  padding:7px 13px;border-radius:99px;font-size:13px;font-weight:700;
+  transition:all .22s var(--ease);white-space:nowrap;
+}
+nav.topnav button:hover{color:var(--em);background:var(--em-soft)}
+nav.topnav button.on{
+  background:var(--em);color:#fff;
+  box-shadow:0 8px 18px -10px rgba(5,150,105,.65);
+}
+.hdr-a11y{
+  display:inline-flex;align-items:center;gap:6px;
+  padding:7px 12px;border-radius:99px;font-size:12px;font-weight:800;
+  background:#0f172a;color:#facc15;border:1.5px solid #0f172a;
+  transition:all .2s;white-space:nowrap;
+}
+.hdr-a11y.on{background:#facc15;color:#000;border-color:#000}
+
+/* ==================== MOBILE BOTTOM BAR (#mbar) ==================== */
+#mbar{
+  display:none;position:fixed;left:0;right:0;bottom:0;z-index:55;
+  background:rgba(255,255,255,.96);
+  backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
+  border-top:1px solid var(--line);
+  padding-bottom:env(safe-area-inset-bottom,0px);
+}
+#mbar button{
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  gap:2px;min-height:58px;background:none;border:0;color:var(--mut);
+  font-size:11px;font-weight:700;padding:4px 2px;
+}
+#mbar button b{font-size:17px;line-height:1;font-weight:600}
+#mbar button.on{color:var(--em)}
+
+/* ==================== SPA PAGES ==================== */
+.page{display:none;animation:pageIn .42s var(--ease) both}
+.page.active{display:block}
+@keyframes pageIn{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+
+/* ==================== EDITORIAL TYPOGRAPHY & BUTTONS ==================== */
+.chrome{
+  background:var(--chr);background-size:200% 100%;background-position:0 0;
+  -webkit-background-clip:text;background-clip:text;color:transparent;
+}
+.ch{position:relative;padding:60px 0}
+.chn{
+  font-size:12px;letter-spacing:.22em;color:var(--em);
+  font-weight:800;margin-bottom:10px;text-transform:uppercase;
+}
+.big{font-size:clamp(44px,9.5vw,126px);line-height:.95;font-weight:800;letter-spacing:-.04em}
+.sbig{font-size:clamp(26px,4.5vw,50px);line-height:1.1;font-weight:800;letter-spacing:-.03em;margin-bottom:10px}
+.sub{color:var(--mut);font-size:15px;max-width:700px;margin-bottom:24px}
+.lbl{font-size:11px;letter-spacing:.12em;font-weight:800;color:var(--mut);text-transform:uppercase}
+
+.btn{
+  display:inline-flex;align-items:center;justify-content:center;gap:8px;
+  background:var(--em);color:#fff;border:0;border-radius:99px;
+  padding:13px 24px;font-weight:700;font-size:14px;
+  box-shadow:0 10px 24px -10px rgba(5,150,105,.55);
+  transition:transform .22s var(--ease),background .22s;
+}
+.btn:hover{transform:translateY(-2px);background:#047857}
+.btn:active{transform:scale(.97)}
+.btn.pri{background:var(--pri);box-shadow:0 10px 24px -10px rgba(79,70,229,.55)}
+.btn.pri:hover{background:#4338ca}
+.btn.o{background:var(--card);color:var(--fg);border:1px solid var(--line);box-shadow:none}
+.btn.o:hover{border-color:var(--em);color:var(--em);background:var(--em-soft)}
+.btn.sm{padding:9px 16px;font-size:13px}
+.btn.warn{background:var(--warn);color:#fff;box-shadow:none}
+.chip{
+  border:1px solid var(--line);background:var(--card);color:var(--fg);
+  border-radius:12px;padding:8px 13px;font-size:13px;font-weight:700;
+  transition:all .2s var(--ease);
+}
+.chip:hover{border-color:var(--em);color:var(--em)}
+.chip.on{background:var(--em);color:#fff;border-color:var(--em)}
+.chip.pri-on{background:var(--pri);color:#fff;border-color:var(--pri)}
+.chip:disabled{opacity:.45;cursor:not-allowed}
+
+/* ==================== HERO & MARQUEE ==================== */
+.h0{
+  min-height:calc(84vh - 62px);display:flex;align-items:center;position:relative;overflow:hidden;
+  background:
+    radial-gradient(ellipse at 80% 18%,rgba(5,150,105,.14),transparent 52%),
+    radial-gradient(ellipse at 14% 82%,rgba(79,70,229,.12),transparent 50%),
+    var(--bg);
+  padding:44px 0 60px;
+}
+.h0 .big{
+  margin:0 0 18px;
+  animation:up .9s var(--ease) .06s both,shine 7s ease-in-out 1.4s infinite alternate;
+}
+@keyframes up{from{opacity:0;transform:translateY(24px);filter:blur(6px)}}
+@keyframes shine{to{background-position:100% 0}}
+.pill-tag{
+  display:inline-flex;align-items:center;gap:6px;
+  padding:6px 13px;border-radius:99px;font-size:12px;font-weight:600;
+  background:var(--card);border:1px solid var(--line);color:var(--mut);
+}
+.pill-tag b{color:var(--fg)}
+.marq{
+  border-block:1px solid var(--line);background:var(--card);
+  padding:12px 0;font-size:12px;font-weight:700;letter-spacing:.15em;
+  color:var(--mut);overflow:hidden;white-space:nowrap;
+}
+.marq span{display:inline-block;padding-left:100%;animation:mq 32s linear infinite}
+@keyframes mq{to{transform:translateX(-100%)}}
+
+/* ==================== GRIDS & CARDS ==================== */
+.two{display:grid;grid-template-columns:1fr 1fr;gap:22px;align-items:start}
+.three{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}
+.four{display:grid;grid-template-columns:repeat(4,1fr);gap:16px}
+.panel{
+  background:var(--card);border:1px solid var(--line);border-radius:22px;padding:22px;
+  box-shadow:0 12px 30px -22px rgba(15,23,42,.14);
+}
+.feat-card{
+  background:var(--card);border:1px solid var(--line);border-radius:20px;padding:20px;
+  transition:transform .28s var(--ease),border-color .22s,box-shadow .28s;
+}
+.feat-card:hover{transform:translateY(-4px);border-color:#a7f3d0;box-shadow:0 16px 32px -24px rgba(15,23,42,.2)}
+.feat-card b{display:block;font-size:17px;font-weight:800;color:var(--em);margin-bottom:6px}
+.feat-card p{font-size:13.5px;color:var(--mut)}
+
+.story-num{
+  display:inline-flex;align-items:center;justify-content:center;
+  width:34px;height:34px;border-radius:10px;background:var(--em-soft);color:var(--em);
+  font-weight:800;font-size:13px;margin-bottom:12px;
+}
+
+/* ==================== TRY AI PAGE ==================== */
+.a11y-big-btn{
+  display:inline-flex;align-items:center;justify-content:center;gap:10px;
+  padding:12px 20px;border-radius:16px;font-weight:800;font-size:14px;
+  background:#0f172a;color:#facc15;border:2px solid #0f172a;
+  transition:all .22s;
+}
+.a11y-big-btn.on{background:#facc15;color:#000;border-color:#000}
+.a11y-controls{display:none;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:18px}
+
+.rate-bar{
+  background:var(--card);border:1px solid var(--line);border-radius:18px;
+  padding:14px 18px;margin-bottom:16px;
+  display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;
+}
+.rate-pills{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.rate-pill{font-size:12px;font-weight:700;padding:4px 10px;border-radius:10px;background:var(--bg);border:1px solid var(--line)}
+.dot-s{width:8px;height:8px;border-radius:50%;display:inline-block;margin-right:6px}
+.dot-s.on{background:var(--em)}
+.dot-s.off{background:var(--warn)}
+
+.scope-bar{
+  background:var(--pri-soft);border:1px solid #c7d2fe;border-radius:18px;
+  padding:14px 18px;margin-bottom:16px;
+}
+.scope-chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.scope-status{margin-top:9px;font-size:12px;font-weight:700;color:#312e81}
+
+.mode-tabs{
+  display:grid;grid-template-columns:1fr 1fr;gap:6px;
+  background:#e2e8f0;padding:5px;border-radius:16px;margin-bottom:14px;
+}
+.mode-tabs button{
+  padding:11px 10px;border:0;border-radius:12px;background:transparent;
+  font-size:13px;font-weight:800;color:#475569;transition:all .22s;
+}
+.mode-tabs button.on-demo{background:#fffbeb;color:#b45309;box-shadow:0 4px 12px -6px rgba(180,83,9,.28)}
+.mode-tabs button.on-cam{background:#059669;color:#fff;box-shadow:0 4px 12px -6px rgba(5,150,105,.45)}
+
+.mode-banner{
+  padding:10px 14px;border-radius:14px;font-size:12px;font-weight:800;
+  margin-bottom:14px;display:flex;align-items:center;gap:8px;
+}
+.mode-banner.demo{background:var(--warn-soft);color:#92400e;border:1.5px dashed #f59e0b}
+.mode-banner.cam{background:var(--em-soft);color:#065f46;border:1.5px solid #10b981}
+.live-pulse{width:9px;height:9px;border-radius:50%;background:#10b981;flex-shrink:0;animation:pulse 1.2s infinite}
+@keyframes pulse{50%{opacity:.3;transform:scale(.8)}}
+
+.cam-box{
+  position:relative;width:100%;aspect-ratio:16/10;border-radius:18px;
+  background:linear-gradient(150deg,#0f172a,#1e293b);
+  border:1px solid var(--line);overflow:hidden;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  color:#f8fafc;text-align:center;padding:16px;
+}
+.cam-box.light-dim{filter:brightness(.52) contrast(1.12)}
+.cam-box.light-glare::after{
+  content:"";position:absolute;inset:0;pointer-events:none;
+  background:radial-gradient(circle at 65% 32%,rgba(255,255,255,.72),transparent 54%);
+}
+.cam-box.light-fold .bill-stage{transform:perspective(500px) rotateY(-24deg) skewY(4deg) scale(.92)}
+.bill-stage{width:84%;max-width:290px;transition:transform .35s var(--ease)}
+.bill-stage svg{width:100%;height:auto;border-radius:12px;box-shadow:0 16px 32px -12px rgba(0,0,0,.55)}
+#webcam-wrap{width:100%;height:100%;display:flex;align-items:center;justify-content:center}
+#webcam-wrap canvas{width:100%;height:100%;object-fit:cover}
+
+.pred-card{
+  background:var(--bg);border:2px solid var(--line);border-radius:18px;
+  padding:18px;margin-bottom:14px;transition:background .3s,border-color .3s;
+}
+.pred-card.ok{border-color:var(--em)}
+.pred-card.warn{border-color:var(--warn);background:var(--warn-soft)}
+.pred-card.err{border-color:var(--err);background:var(--err-soft)}
+.src-tag{display:inline-block;padding:3px 9px;border-radius:99px;font-size:10px;font-weight:800;margin-right:6px}
+.src-tag.demo{background:#fef3c7;color:#92400e}
+.src-tag.cam{background:#d1fae5;color:#065f46}
+
+.bar-row{margin-bottom:8px}
+.bar-head{display:flex;justify-content:space-between;font-size:12px;font-weight:700;margin-bottom:3px}
+.bar-track{height:8px;background:#e2e8f0;border-radius:99px;overflow:hidden}
+.bar-fill{height:100%;width:0;background:var(--pri);border-radius:99px;transition:width .25s var(--ease)}
+.bar-fill.ok{background:var(--em)}
+.bar-fill.warn{background:var(--warn)}
+.bar-fill.err{background:var(--err)}
+
+/* ==================== HIGH-CONTRAST A11Y MODE (body.a11y-mode) ==================== */
+body.a11y-mode{background:#000000;color:#ffffff}
+body.a11y-mode header,
+body.a11y-mode #mbar,
+body.a11y-mode .panel,
+body.a11y-mode .feat-card,
+body.a11y-mode .rate-bar,
+body.a11y-mode .scope-bar,
+body.a11y-mode .pred-card,
+body.a11y-mode .kpi-card,
+body.a11y-mode .sample-card,
+body.a11y-mode .modal,
+body.a11y-mode .sl{
+  background:#000000 !important;color:#ffffff !important;border:2px solid #facc15 !important;
+}
+body.a11y-mode .sub,
+body.a11y-mode .lbl,
+body.a11y-mode .scope-status,
+body.a11y-mode .pill-tag,
+body.a11y-mode .pill-tag b,
+body.a11y-mode .rate-pill,
+body.a11y-mode th{
+  color:#facc15 !important;background:#111111 !important;border-color:#facc15 !important;
+}
+body.a11y-mode .btn,
+body.a11y-mode .a11y-big-btn{
+  min-height:64px !important;font-size:18px !important;padding:14px 24px !important;
+  background:#facc15 !important;color:#000000 !important;border:2px solid #ffffff !important;
+}
+body.a11y-mode .chip,
+body.a11y-mode nav.topnav button{
+  min-height:64px !important;font-size:16px !important;padding:12px 18px !important;
+  background:#111111 !important;color:#ffffff !important;border:2px solid #facc15 !important;
+}
+body.a11y-mode .chip.on,
+body.a11y-mode .chip.pri-on,
+body.a11y-mode nav.topnav button.on{
+  background:#facc15 !important;color:#000000 !important;
+}
+body.a11y-mode .a11y-controls{display:grid !important}
+
+/* ==================== TABLES, DASHBOARD, CM, SAMPLES ==================== */
+.tbl-wrap{overflow-x:auto;margin-top:10px}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th,td{border-bottom:1px solid var(--line);padding:10px 8px;text-align:left;white-space:nowrap}
+th{font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--mut);background:var(--bg)}
+
+.kpi-card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:18px}
+.kpi-val{font-size:30px;font-weight:800;line-height:1.1;margin:6px 0}
+.badge{display:inline-block;padding:3px 9px;border-radius:99px;font-size:11px;font-weight:800}
+.badge.ok{background:var(--em-soft);color:#047857}
+.badge.err{background:var(--err-soft);color:#b91c1c}
+.badge.warn{background:var(--warn-soft);color:#b45309}
+.badge.pri{background:var(--pri-soft);color:var(--pri)}
+
+.cm-table{border-collapse:separate;border-spacing:4px;font-size:12px;width:100%}
+.cm-table th{background:transparent;text-align:center;padding:5px 3px;font-size:11px}
+.cm-cell{
+  text-align:center;padding:10px 6px;border-radius:10px;font-weight:800;
+  cursor:pointer;transition:transform .15s;border:1px solid transparent;
+}
+.cm-cell:hover{transform:scale(1.06);border-color:var(--fg)}
+.cm-info{
+  margin-top:12px;padding:12px 14px;border-radius:14px;
+  background:var(--pri-soft);border:1px solid #c7d2fe;font-size:13px;font-weight:600;color:#312e81;
+}
+
+.chart-group{margin-bottom:15px}
+.chart-label{display:flex;justify-content:space-between;font-size:13px;font-weight:700;margin-bottom:5px}
+.chart-row{display:flex;align-items:center;gap:8px;margin-bottom:4px}
+.chart-tag{width:24px;font-size:11px;font-weight:800;color:var(--mut)}
+.chart-bar{flex:1;height:13px;background:#e2e8f0;border-radius:99px;overflow:hidden}
+.chart-val{width:44px;text-align:right;font-size:12px;font-weight:700}
+.v1-fill{height:100%;background:#94a3b8;border-radius:99px}
+.v2-fill{height:100%;background:var(--em);border-radius:99px}
+
+.sample-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-top:16px}
+.sample-card{
+  background:var(--card);border:1px solid var(--line);border-radius:16px;padding:13px;
+  cursor:pointer;transition:transform .25s var(--ease),border-color .22s;
+}
+.sample-card:hover{transform:translateY(-3px);border-color:var(--pri)}
+.sample-thumb{
+  width:100%;aspect-ratio:16/10;border-radius:10px;background:#0f172a;
+  display:flex;align-items:center;justify-content:center;padding:10px;
+  position:relative;overflow:hidden;margin-bottom:9px;
+}
+.sample-thumb svg{width:84%;height:auto}
+
+/* ==================== TEAM (.bulk) ==================== */
+.bulk{
+  background:var(--inv);color:var(--invt);border-radius:26px;padding:38px;
+  display:grid;grid-template-columns:1.12fr .88fr;gap:30px;
+}
+.member-item{
+  display:flex;align-items:center;justify-content:space-between;gap:10px;
+  background:#1e293b;border:1px solid #334155;border-radius:14px;padding:12px 14px;
+}
+.member-item b{font-size:14px;color:#fff}
+.member-item span{font-size:12px;color:#94a3b8;display:block}
+.ai-box{background:#1e293b;border:1px solid #334155;border-radius:16px;padding:18px;font-size:13px;color:#cbd5e1}
+.ai-box ul{padding-left:18px;margin-top:8px;display:flex;flex-direction:column;gap:7px}
+
+/* ==================== MODAL, INPUTS, FOOTER, TOAST ==================== */
+.ov{
+  position:fixed;inset:0;background:rgba(15,23,42,.58);
+  display:flex;opacity:0;visibility:hidden;z-index:80;
+  align-items:center;justify-content:center;padding:16px;
+  transition:opacity .28s var(--ease),visibility 0s .28s;
+}
+.ov.on{opacity:1;visibility:visible;backdrop-filter:blur(6px);transition:opacity .28s var(--ease),visibility 0s}
+.modal{
+  background:var(--card);color:var(--fg);border-radius:22px;
+  max-width:680px;width:100%;max-height:92vh;overflow:auto;
+  padding:26px;position:relative;
+  transform:translateY(22px) scale(.97);transition:transform .38s var(--ease);
+}
+.ov.on .modal{transform:none}
+.x{
+  position:absolute;right:14px;top:12px;width:38px;height:38px;
+  border-radius:50%;border:1px solid var(--line);background:var(--bg);
+  font-size:20px;display:grid;place-items:center;
+}
+input[type=url],input[type=text],select{
+  width:100%;background:var(--bg);color:var(--fg);
+  border:1px solid var(--line);border-radius:12px;
+  padding:10px 13px;font:inherit;font-size:14px;
+}
+input:focus,select:focus{outline:2px solid var(--em);border-color:var(--em)}
+footer{border-top:1px solid var(--line);padding:38px 0 28px;font-size:13px;color:var(--mut);margin-top:28px}
+footer .fw{font-size:clamp(48px,15vw,180px);font-weight:800;letter-spacing:-.05em;line-height:.95}
+.toast{
+  position:fixed;left:50%;bottom:24px;transform:translateX(-50%);
+  background:var(--inv);color:var(--invt);padding:11px 22px;border-radius:99px;
+  z-index:95;font-size:13px;font-weight:700;display:none;
+  box-shadow:0 12px 28px -10px rgba(15,23,42,.45);
+}
+
+@media(max-width:860px){
+  body{padding-bottom:calc(68px + env(safe-area-inset-bottom,0px))}
+  #mbar{display:grid;grid-template-columns:repeat(5,1fr)}
+  .toast{bottom:78px}
+  .two,.three,.four,.sample-grid,.bulk{grid-template-columns:1fr}
+  .a11y-controls{grid-template-columns:1fr}
+  .bulk{padding:24px 18px}
+  header .wrap{justify-content:center}
+  nav.topnav{justify-content:center}
+  nav.topnav button{padding:6px 10px;font-size:12px}
+  .ch{padding:42px 0}
+}
+</style>
+</head>
+<body>
+
+<div id="pg"></div>
+
+<!-- ==================== STICKY HEADER ==================== -->
+<header id="hdr">
+  <div class="wrap">
+    <button class="logo" onclick="goPage('intro')" aria-label="Về trang Giới thiệu">
+      <svg width="32" height="32" viewBox="0 0 40 40" aria-hidden="true">
+        <rect x="2" y="2" width="36" height="36" rx="12" fill="#059669"/>
+        <text x="20" y="25" text-anchor="middle" font-size="13" font-weight="800" fill="#fff" font-family="Be Vietnam Pro,sans-serif">CS</text>
+      </svg>
+      <span>CASHSCAN AI</span>
+    </button>
+    <nav class="topnav" role="navigation" aria-label="Điều hướng 5 trang">
+      <button id="nav-intro" class="on" onclick="goPage('intro')">Giới thiệu</button>
+      <button id="nav-try" onclick="goPage('try')">Dùng thử AI</button>
+      <button id="nav-guide" onclick="goPage('guide')">Hướng dẫn</button>
+      <button id="nav-errors" onclick="goPage('errors')">AI sai khi nào?</button>
+      <button id="nav-team" onclick="goPage('team')">Thành viên</button>
+    </nav>
+    <button id="hdr-a11y" class="hdr-a11y" onclick="toggleA11y()" aria-pressed="false" title="Bật/tắt chế độ hỗ trợ người khiếm thị">
+      👁️ Khiếm thị: TẮT
+    </button>
+  </div>
+</header>
+
+<!-- ==================== TRANG 1: GIỚI THIỆU ==================== -->
+<main id="page-intro" class="page active">
+  <section class="h0">
+    <div class="wrap">
+      <div class="chn">CHƯƠNG 01 · NHẬN DIỆN & QUY ĐỔI TIỀN TỆ ĐA QUỐC GIA</div>
+      <h1 class="big chrome">CASHSCAN AI</h1>
+      <p style="max-width:600px;color:var(--mut);font-size:17px">
+        Ứng dụng web AI nhận diện nhanh mệnh giá tiền Việt Nam (<b>VND</b>) và ngoại tệ phổ biến (<b>USD, EUR, JPY, KRW</b>) trực tiếp bằng camera điện thoại — tự động quy đổi sang VND theo tỷ giá cập nhật, lưu lịch sử xuất CSV và hỗ trợ người khiếm thị bằng giọng nói tiếng Việt.
+      </p>
+      <div style="display:flex;flex-wrap:wrap;gap:12px;margin-top:24px">
+        <button class="btn" onclick="goPage('try')">Mở khung Dùng thử AI →</button>
+        <button class="btn o" onclick="goPage('errors')">Xem Dashboard đánh giá mô hình</button>
+      </div>
+      <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:24px">
+        <span class="pill-tag"><b>5 loại tiền tệ</b> · 25 mệnh giá</span>
+        <span class="pill-tag"><b>Model Tổng hợp & Riêng</b></span>
+        <span class="pill-tag"><b>Hỗ trợ khiếm thị</b> · Đọc tiếng Việt</span>
+        <span class="pill-tag"><b>TensorFlow.js</b> · 100% trên trình duyệt</span>
+      </div>
+    </div>
+  </section>
+
+  <div class="marq" aria-hidden="true">
+    <span>CASHSCAN AI · VND · USD · EUR · JPY · KRW · NHẬN DIỆN TIỀN TỆ BẰNG CAMERA · TỶ GIÁ CẬP NHẬT · LỊCH SỬ QUÉT XUẤT CSV · HỖ TRỢ NGƯỜI KHIẾM THỊ · DASHBOARD CONFUSION MATRIX & F1-SCORE ·</span>
+  </div>
+
+  <section class="ch">
+    <div class="wrap">
+      <div class="chn">CHƯƠNG 02 · ĐIỂM NỔI BẬT</div>
+      <h2 class="sbig">Chính xác. Minh bạch. Bao trùm.</h2>
+      <p class="sub">Thiết kế tối ưu cho điện thoại di động, tách bạch hoàn toàn chế độ mô phỏng và camera AI thật, đồng thời công khai toàn bộ 18 mẫu kiểm thử.</p>
+      <div class="three">
+        <div class="feat-card">
+          <b>Khóa phạm vi Model thực tế</b>
+          <p>Chuyển đổi linh hoạt giữa Model Tổng hợp đa quốc gia và Model Riêng cho từng loại tiền (Chỉ VND, Chỉ USD...) để loại bỏ nhầm lẫn chéo.</p>
+        </div>
+        <div class="feat-card">
+          <b>Chế độ hỗ trợ người khiếm thị</b>
+          <p>Giao diện tương phản cực cao (đen – trắng – vàng), nút bấm ≥ 64px, tự động đọc tên tiền, mệnh giá, độ tin cậy và rung/bíp cảnh báo.</p>
+        </div>
+        <div class="feat-card">
+          <b>Lịch sử quét & Xuất CSV</b>
+          <p>Ghi nhận chi tiết thời gian, chế độ, phạm vi model, tỷ giá áp dụng và tổng tiền VND; xuất file CSV chuẩn UTF-8 mở ngay trên Excel.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="ch" style="padding-top:10px">
+    <div class="wrap">
+      <div class="chn">CHƯƠNG 03 · CÂU CHUYỆN TẠO NÊN CASHSCAN AI</div>
+      <h2 class="sbig">Từ ý tưởng chuyến đi đến công cụ cộng đồng.</h2>
+      <p class="sub">Hành trình 4 chặng của nhóm 6 thành viên trong quá trình thu dữ liệu, đối mặt với lỗi nhầm tờ tiền và hoàn thiện phiên bản V2.</p>
+      <div class="four">
+        <div class="feat-card">
+          <div class="story-num">01</div>
+          <b style="color:var(--fg)">Ý tưởng từ chuyến đi</b>
+          <p>Bắt nguồn từ trải nghiệm đi du lịch và sinh hoạt hằng ngày: dễ nhầm tờ 20K với 500K khi trời tối và lúng túng khi quy đổi tiền USD, EUR, JPY, KRW.</p>
+        </div>
+        <div class="feat-card">
+          <div class="story-num">02</div>
+          <b style="color:var(--fg)">Thử nghiệm V1 & cú sốc nhầm tờ tiền</b>
+          <p>Ở bản V1, AI đoán rất tốt khi đặt phẳng đủ sáng nhưng nhầm nặng 20K ↔ 500K khi thiếu sáng và ép cả thẻ sinh viên thành tờ tiền thật.</p>
+        </div>
+        <div class="feat-card">
+          <div class="story-num">03</div>
+          <b style="color:var(--fg)">Chuẩn hóa 18 ảnh mẫu & sửa lỗi V2</b>
+          <p>6 thành viên chuẩn hóa bộ 18 mẫu kiểm thử lặp lại, bổ sung lớp Vật lạ, tăng dữ liệu góc nghiêng/chói đèn và áp dụng ngưỡng tin cậy 75%.</p>
+        </div>
+        <div class="feat-card">
+          <div class="story-num">04</div>
+          <b style="color:var(--fg)">Công cụ cộng đồng & hỗ trợ khiếm thị</b>
+          <p>Bổ sung chế độ tương phản cao đọc giọng nói tiếng Việt, tỷ giá cập nhật trực tuyến, lịch sử quét xuất CSV và mini-game đổi tiền 60s.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<!-- ==================== TRANG 2: DÙNG THỬ AI ==================== -->
+<main id="page-try" class="page">
+  <section class="ch">
+    <div class="wrap">
+      <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;margin-bottom:16px">
+        <div>
+          <div class="chn">TRẢI NGHIỆM TRỰC TIẾP</div>
+          <h2 class="sbig" style="margin-bottom:4px">Khung dùng thử CashScan AI</h2>
+        </div>
+        <button id="btn-a11y" class="a11y-big-btn" onclick="toggleA11y()" aria-pressed="false">
+          👁️ Chế độ hỗ trợ người khiếm thị: TẮT
+        </button>
+      </div>
+
+      <div id="a11y-live" aria-live="assertive" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0)"></div>
+
+      <!-- Nút cực lớn khi bật Chế độ khiếm thị -->
+      <div class="a11y-controls">
+        <button class="btn" onclick="speakCurrentResult(true)">🔊 ĐỌC LẠI KẾT QUẢ</button>
+        <button class="btn" onclick="commitCurrentBill()">✅ XÁC NHẬN & GHI LỊCH SỬ</button>
+      </div>
+
+      <!-- Thanh Tỷ giá & Ngày cập nhật -->
+      <div class="rate-bar">
+        <div>
+          <div style="font-size:12px;font-weight:800;display:flex;flex-wrap:wrap;align-items:center;gap:8px">
+            <span id="rate-conn"><span class="dot-s off"></span>Ngoại tuyến - Tỷ giá tham chiếu</span>
+            <span style="color:var(--mut)">· Nguồn: <b id="rate-src" style="color:var(--fg)">Tỷ giá tham chiếu Vietcombank</b></span>
+            <span style="color:var(--mut)">· Cập nhật: <b id="rate-time" style="color:var(--fg)">03/12/2026 00:00</b></span>
+          </div>
+          <div class="rate-pills" id="rate-pills"></div>
+          <div style="font-size:11px;color:var(--mut);margin-top:6px">⚠️ Số tiền quy đổi chỉ mang tính tham khảo.</div>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <button id="btn-rate" class="btn sm o" onclick="fetchRates()">↻ Cập nhật tỷ giá</button>
+          <button class="chip" onclick="openRateModal()">📊 Bảng tỷ giá chi tiết</button>
+        </div>
+      </div>
+
+      <!-- Bộ chọn Phạm vi Model (Tổng hợp vs Riêng) -->
+      <div class="scope-bar">
+        <div class="lbl" style="color:#312e81">Phạm vi Model nhận diện (Thực sự áp dụng cho cả Demo & Camera AI thật)</div>
+        <div class="scope-chips" id="scope-chips">
+          <button class="chip pri-on" data-scope="ALL" onclick="setModelScope('ALL')">Model Tổng hợp (Đa quốc gia)</button>
+          <button class="chip" data-scope="VND" onclick="setModelScope('VND')">Model Riêng: Chỉ VND</button>
+          <button class="chip" data-scope="USD" onclick="setModelScope('USD')">Model Riêng: Chỉ USD</button>
+          <button class="chip" data-scope="EUR" onclick="setModelScope('EUR')">Model Riêng: Chỉ EUR</button>
+          <button class="chip" data-scope="JPY" onclick="setModelScope('JPY')">Model Riêng: Chỉ JPY</button>
+          <button class="chip" data-scope="KRW" onclick="setModelScope('KRW')">Model Riêng: Chỉ KRW</button>
+        </div>
+        <div class="scope-status" id="scope-status">🔒 Đang áp dụng: Model Tổng hợp (VND, USD, EUR, JPY, KRW + Vật lạ)</div>
+      </div>
+
+      <div class="two">
+        <!-- Cột trái: Demo vs Camera thật -->
+        <div class="panel">
+          <div class="mode-tabs" role="tablist">
+            <button id="tab-demo" class="on-demo" role="tab" onclick="setAiTab('demo')">🧪 Chế độ Demo (Mô phỏng)</button>
+            <button id="tab-cam" role="tab" onclick="setAiTab('cam')">📷 AI Camera thật (TM)</button>
+          </div>
+
+          <!-- TAB 1: DEMO -->
+          <div id="pane-demo">
+            <div class="mode-banner demo">
+              <span>⚠️</span>
+              <span>CHẾ ĐỘ MÔ PHỎNG DEMO — KHÔNG SỬ DỤNG CAMERA THẬT</span>
+            </div>
+
+            <div class="cam-box" id="demo-cam-box">
+              <div class="bill-stage" id="demo-bill-svg"></div>
+              <p id="demo-bill-name" style="margin-top:10px;font-weight:800;font-size:14px"></p>
+            </div>
+
+            <div class="lbl" style="margin-top:14px">1. Chọn loại tiền tệ / Vật lạ</div>
+            <div style="display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 10px" id="curr-menu"></div>
+
+            <div class="lbl">2. Chọn mệnh giá</div>
+            <div style="display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 12px" id="denom-menu"></div>
+
+            <div class="lbl">3. Điều kiện ánh sáng & trạng thái tờ tiền</div>
+            <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px">
+              <button class="chip on light-btn" data-l="normal" onclick="setLight('normal')">Bình thường</button>
+              <button class="chip light-btn" data-l="dim" onclick="setLight('dim')">Thiếu sáng</button>
+              <button class="chip light-btn" data-l="glare" onclick="setLight('glare')">Chói đèn</button>
+              <button class="chip light-btn" data-l="fold" onclick="setLight('fold')">Gấp mép</button>
+            </div>
+          </div>
+
+          <!-- TAB 2: AI CAMERA THẬT -->
+          <div id="pane-cam" style="display:none">
+            <div class="mode-banner cam">
+              <span class="live-pulse"></span>
+              <span>LIVE — AI TENSORFLOW.JS (CAMERA THẬT)</span>
+            </div>
+
+            <div style="margin-bottom:10px">
+              <div class="lbl" style="margin-bottom:5px" id="tm-url-lbl">Link Teachable Machine (Model Tổng hợp)</div>
+              <input id="tm-url" type="url" placeholder="https://teachablemachine.withgoogle.com/models/xxxxx/" oninput="saveScopeUrl(this.value)" />
+            </div>
+
+            <div class="cam-box" style="padding:0">
+              <div id="webcam-wrap"></div>
+              <div id="cam-empty" style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:18px">
+                <p style="font-weight:800;font-size:14px">Camera đang tắt</p>
+                <p style="font-size:12px;color:#94a3b8;margin-top:4px">Dán link Teachable Machine rồi bấm Bật Camera AI thật</p>
+              </div>
+            </div>
+
+            <div id="cam-msg" style="margin-top:8px;font-size:12px;font-weight:700;color:var(--pri)"></div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px">
+              <button id="btn-start" class="btn sm" style="grid-column:span 2" onclick="startCam()">📷 Bật Camera AI thật</button>
+              <button id="btn-flip" class="chip" disabled onclick="flipCam()">🔄 Đổi Cam trước/sau</button>
+              <button id="btn-stop" class="chip" disabled onclick="stopCam()">⏹ Tắt Camera</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Cột phải: Kết quả AI, Ngưỡng tin cậy, AI điều khiển Web -->
+        <div class="panel" id="ai-result-panel">
+          <div class="pred-card ok" id="pred-card">
+            <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:8px">
+              <div>
+                <span id="pred-src-tag" class="src-tag demo">[MÔ PHỎNG DEMO]</span>
+                <span id="pred-status" class="badge ok">Nhận diện rõ</span>
+              </div>
+              <span id="pred-pct" style="font-size:22px;font-weight:800;color:var(--em)">94%</span>
+            </div>
+            <div id="pred-title" style="font-size:26px;font-weight:800;line-height:1.15">500.000 đ</div>
+            <div id="pred-sub" style="font-size:14px;color:var(--mut);margin-top:4px">Tiền Việt Nam (VND) · Quy đổi: 500.000 đ</div>
+            <div id="scope-quick-fix" style="display:none;margin-top:12px;gap:8px;flex-wrap:wrap"></div>
+          </div>
+
+          <div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px">
+            <button class="btn sm" onclick="commitCurrentBill()">+ Chốt tờ tiền & Lưu lịch sử</button>
+            <button class="chip" onclick="speakCurrentResult(true)">🔊 Đọc lại kết quả</button>
+          </div>
+
+          <!-- Thanh chỉnh ngưỡng tin cậy -->
+          <div style="padding:12px 14px;border-radius:14px;background:var(--bg);border:1px solid var(--line);margin-bottom:14px">
+            <div style="display:flex;justify-content:space-between;font-size:12px;font-weight:700">
+              <span>Ngưỡng tin cậy (Confidence Threshold)</span>
+              <span id="thresh-val" style="color:var(--em)">75%</span>
+            </div>
+            <input type="range" min="50" max="95" value="75" style="width:100%;accent-color:var(--em);margin-top:6px" oninput="setThresh(this.value)" />
+          </div>
+
+          <div class="lbl" style="margin-bottom:8px">Tỉ lệ dự đoán theo phạm vi model</div>
+          <div id="prob-bars"></div>
+
+          <!-- AI điều khiển Web -->
+          <div style="margin-top:18px;padding-top:16px;border-top:1px solid var(--line)">
+            <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:12px">
+              <span class="lbl" style="color:var(--pri)">★ AI điều khiển Web (Điểm cộng)</span>
+              <div style="display:flex;gap:6px">
+                <button id="bm-count" class="chip on" onclick="setBonusMode('count')">A. Máy đếm & Quy đổi</button>
+                <button id="bm-game" class="chip" onclick="setBonusMode('game')">B. Mini-game 60s</button>
+              </div>
+            </div>
+
+            <!-- Chế độ A: Máy đếm -->
+            <div id="box-count">
+              <div style="display:flex;justify-content:space-between;align-items:baseline;background:var(--em-soft);border:1px solid #a7f3d0;border-radius:14px;padding:12px 16px">
+                <span style="font-size:13px;font-weight:700;color:#065f46">Tổng quy đổi VND (<span id="count-qty">0</span> tờ):</span>
+                <b id="count-total" style="font-size:22px;color:#047857">0 đ</b>
+              </div>
+              <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">
+                <button class="chip" onclick="speakTotal()">🔊 Đọc tổng tiền</button>
+                <button class="chip" onclick="resetCounter()">↺ Đặt lại máy đếm</button>
+              </div>
+            </div>
+
+            <!-- Chế độ B: Mini-game 60s -->
+            <div id="box-game" style="display:none">
+              <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:8px">
+                <span class="pill-tag">⏱ <b id="g-time">60s</b></span>
+                <span class="pill-tag">🎯 Điểm: <b id="g-score">0</b></span>
+                <span class="pill-tag">🏆 Kỷ lục: <b id="g-best">0</b></span>
+                <select id="g-curr-filter" style="width:auto;padding:6px 10px;font-size:12px" onchange="if(gameActive)nextGameTarget()">
+                  <option value="ALL">Chơi tất cả ngoại tệ</option>
+                  <option value="VND">Chỉ tiền VND</option>
+                  <option value="USD">Chỉ tiền USD</option>
+                  <option value="EUR">Chỉ tiền EUR</option>
+                </select>
+              </div>
+              <div style="background:var(--pri-soft);border:1px solid #c7d2fe;border-radius:14px;padding:12px 14px;margin-bottom:8px">
+                <div style="font-size:12px;color:#312e81;font-weight:700">Mục tiêu quy đổi cần trả đúng:</div>
+                <div style="font-size:21px;font-weight:800;color:var(--pri);margin:4px 0" id="g-target">Bấm Bắt đầu để chơi!</div>
+                <div style="font-size:12px;font-weight:700" id="g-cur">Đã trả: 0 đ</div>
+              </div>
+              <button class="btn sm pri" onclick="startGame()">▶ Bắt đầu Quầy đổi tiền 60s</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- LỊCH SỬ QUÉT CHI TIẾT + XUẤT CSV -->
+      <div class="panel" style="margin-top:22px">
+        <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px">
+          <div>
+            <div class="chn" style="margin-bottom:4px">LỊCH SỬ QUÉT CHI TIẾT</div>
+            <h3 style="font-size:20px;font-weight:800">Nhật ký tờ tiền đã quét (<span id="hist-count">0</span> tờ)</h3>
+          </div>
+          <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center">
+            <span class="pill-tag">Tổng quy đổi: <b id="hist-total">0 đ</b></span>
+            <button class="btn sm" onclick="exportCSV()">⬇ Xuất CSV (Excel UTF-8)</button>
+            <button class="btn sm o" onclick="clearHistory()">🗑 Xóa lịch sử</button>
+          </div>
+        </div>
+        <div class="tbl-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Thời gian</th>
+                <th>Chế độ</th>
+                <th>Phạm vi Model</th>
+                <th>Loại tiền</th>
+                <th>Mệnh giá</th>
+                <th>Độ tin cậy</th>
+                <th>Tỷ giá</th>
+                <th>Quy đổi VND</th>
+              </tr>
+            </thead>
+            <tbody id="hist-body"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<!-- ==================== TRANG 3: HƯỚNG DẪN ==================== -->
+<main id="page-guide" class="page">
+  <section class="ch">
+    <div class="wrap">
+      <div class="chn">HƯỚNG DẪN SỬ DỤNG</div>
+      <h2 class="sbig">Đưa tiền đúng cách. Quét chuẩn xác.</h2>
+      <p class="sub">4 mẹo thực tế giúp AI nhận diện chuẩn xác cả tiền polymer Việt Nam lẫn ngoại tệ trên camera điện thoại.</p>
+
+      <div class="four" style="margin-bottom:34px">
+        <div class="feat-card"><b>01 · Khoảng cách 15–20 cm</b><p>Giữ tờ tiền nằm trọn trong khung hình, không quá sát làm cắt mất số mệnh giá ở góc.</p></div>
+        <div class="feat-card"><b>02 · Ánh sáng đều, tránh chói</b><p>Đặt nơi sáng vừa phải; nghiêng nhẹ 10–15° nếu mặt tiền polymer bị phản chiếu ánh đèn neon.</p></div>
+        <div class="feat-card"><b>03 · Chọn đúng Phạm vi Model</b><p>Khi chỉ kiểm tiền Việt, chọn "Model Riêng: Chỉ VND" để tránh nhầm với EUR/USD cùng tông màu.</p></div>
+        <div class="feat-card"><b>04 · Chế độ người khiếm thị</b><p>Bật nút 👁️ trên thanh tiêu đề để phóng to nút bấm ≥ 64px và nghe đọc giọng nói tiếng Việt.</p></div>
+      </div>
+
+      <div class="chn">BỘ THẺ MẪU 5 LOẠI TIỀN TỆ</div>
+      <h3 style="font-size:23px;font-weight:800;margin-bottom:12px">Bấm vào từng tờ tiền để xem đặc điểm nhận diện & thử ngay</h3>
+      <div style="display:flex;flex-wrap:wrap;gap:6px" id="guide-filter"></div>
+      <div class="four" id="guide-grid" style="margin-top:14px"></div>
+    </div>
+  </section>
+</main>
+
+<!-- ==================== TRANG 4: AI SAI KHI NÀO? & DASHBOARD ==================== -->
+<main id="page-errors" class="page">
+  <section class="ch">
+    <div class="wrap">
+      <div class="chn">DASHBOARD ĐÁNH GIÁ MÔ HÌNH & PHÂN TÍCH LỖI</div>
+      <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-end;gap:14px;margin-bottom:22px">
+        <div>
+          <h2 class="sbig" style="margin-bottom:6px">AI sai khi nào?</h2>
+          <p class="sub" style="margin-bottom:0">Đánh giá định lượng V1 vs V2 qua 4 KPI, Confusion Matrix 6×6 tương tác, Precision/Recall/F1-Score và công khai 18 mẫu kiểm thử.</p>
+        </div>
+        <div style="display:flex;gap:8px">
+          <button id="eval-v1" class="chip" onclick="setEvalVer('V1')">Phiên bản V1 (Gốc)</button>
+          <button id="eval-v2" class="chip on" onclick="setEvalVer('V2')">Phiên bản V2 (Đã sửa)</button>
+        </div>
+      </div>
+
+      <!-- 4 KPI Cards -->
+      <div class="four" id="kpi-grid" style="margin-bottom:22px"></div>
+
+      <!-- Biểu đồ V1 vs V2 + Confusion Matrix 6x6 -->
+      <div class="two" style="margin-bottom:22px">
+        <div class="panel">
+          <h3 style="font-size:17px;font-weight:800;margin-bottom:4px">Confusion Matrix 6×6 (<span id="cm-ver">V2</span>)</h3>
+          <p style="font-size:12px;color:var(--mut);margin-bottom:12px">Hàng: Thực tế (Actual) · Cột: AI dự đoán (Predicted). Bấm từng ô để xem phân tích ca nhầm lẫn.</p>
+          <div class="tbl-wrap" id="cm-wrap"></div>
+          <div class="cm-info" id="cm-info">Bấm vào bất kỳ ô nào trên Ma trận nhầm lẫn để xem giải thích chi tiết.</div>
+        </div>
+
+        <div class="panel">
+          <h3 style="font-size:17px;font-weight:800;margin-bottom:12px">Precision, Recall & F1-Score từng lớp (<span id="pr-ver">V2</span>)</h3>
+          <p style="font-size:12px;color:var(--mut);margin-bottom:10px">Tính toán tự động trực tiếp từ Ma trận nhầm lẫn 6×6 bên cạnh.</p>
+          <div class="tbl-wrap">
+            <table>
+              <thead><tr><th>Lớp tiền tệ</th><th>Precision</th><th>Recall</th><th>F1-Score</th></tr></thead>
+              <tbody id="pr-body"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- Biểu đồ 3 tình huống V1 vs V2 -->
+      <div class="panel" style="margin-bottom:22px">
+        <h3 style="font-size:17px;font-weight:800;margin-bottom:14px">So sánh tỷ lệ đúng trên bộ thử 18 lần: V1 vs V2</h3>
+        <div class="two">
+          <div>
+            <div class="chart-group">
+              <div class="chart-label"><span>1. Bình thường (6 lần)</span><span style="color:var(--em)">83.3% → 100%</span></div>
+              <div class="chart-row"><span class="chart-tag">V1</span><div class="chart-bar"><div class="v1-fill" style="width:83.3%"></div></div><span class="chart-val">83.3%</span></div>
+              <div class="chart-row"><span class="chart-tag" style="color:var(--em)">V2</span><div class="chart-bar"><div class="v2-fill" style="width:100%"></div></div><span class="chart-val" style="color:var(--em)">100%</span></div>
+            </div>
+            <div class="chart-group">
+              <div class="chart-label"><span>2. Điều kiện khác (6 lần)</span><span style="color:var(--em)">50.0% → 83.3%</span></div>
+              <div class="chart-row"><span class="chart-tag">V1</span><div class="chart-bar"><div class="v1-fill" style="width:50%"></div></div><span class="chart-val">50.0%</span></div>
+              <div class="chart-row"><span class="chart-tag" style="color:var(--em)">V2</span><div class="chart-bar"><div class="v2-fill" style="width:83.3%"></div></div><span class="chart-val" style="color:var(--em)">83.3%</span></div>
+            </div>
+          </div>
+          <div>
+            <div class="chart-group">
+              <div class="chart-label"><span>3. Vật lạ (6 lần)</span><span style="color:var(--em)">16.7% → 83.3%</span></div>
+              <div class="chart-row"><span class="chart-tag">V1</span><div class="chart-bar"><div class="v1-fill" style="width:16.7%"></div></div><span class="chart-val">16.7%</span></div>
+              <div class="chart-row"><span class="chart-tag" style="color:var(--em)">V2</span><div class="chart-bar"><div class="v2-fill" style="width:83.3%"></div></div><span class="chart-val" style="color:var(--em)">83.3%</span></div>
+            </div>
+            <div class="chart-group">
+              <div class="chart-label"><span>Tổng cộng (18 lần)</span><span style="color:var(--pri)">50.0% → 88.9%</span></div>
+              <div class="chart-row"><span class="chart-tag">V1</span><div class="chart-bar"><div class="v1-fill" style="width:50%"></div></div><span class="chart-val">50.0%</span></div>
+              <div class="chart-row"><span class="chart-tag" style="color:var(--pri)">V2</span><div class="chart-bar"><div class="v2-fill" style="width:88.9%;background:var(--pri)"></div></div><span class="chart-val" style="color:var(--pri)">88.9%</span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Phân tích chuyên sâu 5 cặp tờ tiền dễ nhầm -->
+      <div class="panel" style="margin-bottom:22px">
+        <div class="chn">PHÂN TÍCH CHUYÊN SÂU</div>
+        <h3 style="font-size:20px;font-weight:800;margin-bottom:14px">5 cặp tờ tiền & tình huống dễ nhầm nhất</h3>
+        <div class="three">
+          <div class="feat-card" style="background:var(--bg)">
+            <span class="badge err" style="margin-bottom:6px">Cặp 01</span>
+            <b style="color:var(--fg)">VND 20.000đ ↔ VND 500.000đ</b>
+            <p>Cùng chất liệu polymer tông xanh dương đậm. Khi thiếu sáng, V1 nhầm nặng; V2 bổ sung ảnh cận số mệnh giá góc trên.</p>
+          </div>
+          <div class="feat-card" style="background:var(--bg)">
+            <span class="badge warn" style="margin-bottom:6px">Cặp 02</span>
+            <b style="color:var(--fg)">VND 10.000đ ↔ VND 200.000đ</b>
+            <p>Dưới ánh đèn vàng phòng học, màu vàng nâu của tờ 10K dịch chuyển rất gần màu cam đỏ của tờ 200K.</p>
+          </div>
+          <div class="feat-card" style="background:var(--bg)">
+            <span class="badge pri" style="margin-bottom:6px">Cặp 03</span>
+            <b style="color:var(--fg)">USD $10 ↔ USD $20</b>
+            <p>Tiền Mỹ có kích thước giống hệt nhau và cùng dải màu xanh xám đơn sắc, dễ nhầm khi cầm nghiêng góc lớn.</p>
+          </div>
+          <div class="feat-card" style="background:var(--bg)">
+            <span class="badge pri" style="margin-bottom:6px">Cặp 04</span>
+            <b style="color:var(--fg)">EUR €20 ↔ VND 20.000đ</b>
+            <p>Trùng cả dải màu xanh dương lẫn con số "20" lớn. Giải pháp: khóa phạm vi Model Riêng (Chỉ VND hoặc Chỉ EUR).</p>
+          </div>
+          <div class="feat-card" style="background:var(--bg);grid-column:span 2">
+            <span class="badge err" style="margin-bottom:6px">Tình huống 05</span>
+            <b style="color:var(--fg)">Vật lạ (Thẻ SV HCMUS / Tờ rơi màu) bị ép vào lớp có sẵn ở V1</b>
+            <p>Teachable Machine luôn chọn 1 lớp cao nhất ngay cả khi đưa vật không liên quan. V2 khắc phục bằng cách thêm lớp "Vật lạ" (90+ mẫu đa dạng) kết hợp ngưỡng tin cậy 75% và cảnh báo giọng nói.</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Phương pháp kiểm thử & Thư viện công khai 18 ảnh mẫu -->
+      <div class="panel">
+        <div class="chn">CÔNG KHAI PHƯƠNG PHÁP & 18 ẢNH MẪU KIỂM THỬ</div>
+        <h3 style="font-size:21px;font-weight:800;margin-bottom:10px">Phương pháp kiểm thử lặp lại (6 thành viên × 3 tình huống = 18 lần)</h3>
+        <div class="three" style="margin-bottom:18px">
+          <div style="padding:13px;border-radius:14px;background:var(--bg);border:1px solid var(--line);font-size:13px">
+            <b>Lặp lại trên cùng bộ mẫu</b><br>Chụp sẵn 18 mẫu cố định và chạy lại y hệt trên web thật cho cả V1 và V2 để đảm bảo công bằng.
+          </div>
+          <div style="padding:13px;border-radius:14px;background:var(--bg);border:1px solid var(--line);font-size:13px">
+            <b>Đủ 3 loại tình huống</b><br>Mỗi thành viên tự chạy 1 mẫu Bình thường, 1 mẫu Điều kiện khác (thiếu sáng/chói/gấp) và 1 mẫu Vật lạ.
+          </div>
+          <div style="padding:13px;border-radius:14px;background:var(--bg);border:1px solid var(--line);font-size:13px">
+            <b>Tiêu chí Đúng / Sai</b><br>Đúng khi lớp cao nhất khớp thực tế và ≥ 75%; với Vật lạ, đúng khi báo "Vật lạ" hoặc dưới ngưỡng 75%.
+          </div>
+        </div>
+
+        <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between">
+          <div style="display:flex;flex-wrap:wrap;gap:6px" id="sample-filters">
+            <button class="chip on" data-f="ALL" onclick="filterSamples('ALL')">Tất cả (18)</button>
+            <button class="chip" data-f="Bình thường" onclick="filterSamples('Bình thường')">Bình thường (6)</button>
+            <button class="chip" data-f="Điều kiện khác" onclick="filterSamples('Điều kiện khác')">Điều kiện khác (6)</button>
+            <button class="chip" data-f="Vật lạ" onclick="filterSamples('Vật lạ')">Vật lạ (6)</button>
+          </div>
+          <select id="sample-member" style="width:auto;min-width:190px" onchange="renderSamples()">
+            <option value="ALL">Tất cả thành viên (6)</option>
+          </select>
+        </div>
+
+        <div class="sample-grid" id="sample-grid"></div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<!-- ==================== TRANG 5: THÀNH VIÊN ==================== -->
+<main id="page-team" class="page">
+  <section class="ch">
+    <div class="wrap">
+      <div class="bulk">
+        <div>
+          <div class="chn" style="color:#34d399">ĐỘI NGŨ THỰC HIỆN (6 THÀNH VIÊN)</div>
+          <h2 style="font-size:30px;font-weight:800;margin-bottom:8px">Nhóm CashScan AI</h2>
+          <p style="font-size:14px;color:#94a3b8;margin-bottom:18px">Cả 6 thành viên đều trực tiếp thu dữ liệu ảnh tiền tệ, đóng góp ít nhất 2 commit trên GitHub và tự chạy 3 mẫu trong bộ kiểm thử 18 lần.</p>
+
+          <div style="display:flex;flex-direction:column;gap:10px;margin-bottom:22px" id="team-list"></div>
+
+          <div style="display:flex;flex-wrap:wrap;gap:10px">
+            <a id="link-github" href="#" target="_blank" rel="noopener noreferrer" class="btn sm">GitHub Repository ↗</a>
+            <a id="link-readme" href="#" target="_blank" rel="noopener noreferrer" class="btn sm o" style="background:transparent;color:#f8fafc;border-color:#475569">README.md ↗</a>
+            <a id="link-sheets" href="#" target="_blank" rel="noopener noreferrer" class="btn sm pri">Bảng kiểm thử 18 lần ↗</a>
+            <button class="btn sm o" style="background:#1e293b;color:#facc15;border-color:#475569" onclick="openConfigModal()">⚙ Cấu hình liên kết nhóm</button>
+          </div>
+        </div>
+
+        <div>
+          <div class="chn" style="color:#34d399">MINH BẠCH SỬ DỤNG AI</div>
+          <h2 style="font-size:28px;font-weight:800;margin-bottom:14px">Nhóm đã dùng AI vào việc gì?</h2>
+          <div class="ai-box">
+            <b style="color:#fff">Công cụ & Phân tách đóng góp:</b>
+            <ul>
+              <li><b>Teachable Machine (Google):</b> Huấn luyện mô hình ảnh nhận diện tiền tệ đa quốc gia và lớp Vật lạ từ ảnh do nhóm tự chụp.</li>
+              <li><b>Gemini / ChatGPT:</b> Hỗ trợ viết giao diện SPA responsive, tính năng chế độ khiếm thị, xuất CSV và Dashboard Confusion Matrix.</li>
+              <li><b>Nhóm tự làm 100%:</b> Thu thập bộ dữ liệu ảnh thật từ 6 thành viên, chạy bộ kiểm thử 18 lần lặp lại trên điện thoại, phân tích cặp tiền dễ nhầm và thiết kế Poster.</li>
+            </ul>
+          </div>
+          <div class="ai-box" style="margin-top:14px">
+            <b style="color:#fff">An toàn & Quyền riêng tư:</b>
+            <p style="margin-top:6px;line-height:1.6">
+              Mô hình TensorFlow.js chạy hoàn toàn trên trình duyệt của người dùng, không tải ảnh camera lên máy chủ. Không đưa thông tin cá nhân nhạy cảm hay khuôn mặt người khác vào dữ liệu công khai.
+            </p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<!-- ==================== FOOTER ==================== -->
+<footer>
+  <div class="wrap">
+    <div class="fw"><span class="chrome">CASHSCAN</span></div>
+    <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:12px;margin-top:16px">
+      <span>© 2026 CashScan AI · Chu Minh Khánh (Leader) & Nhóm 6 thành viên</span>
+      <span>
+        <a href="javascript:void(0)" onclick="goPage('intro')">Giới thiệu</a> ·
+        <a href="javascript:void(0)" onclick="goPage('try')">Dùng thử AI</a> ·
+        <a href="javascript:void(0)" onclick="goPage('guide')">Hướng dẫn</a> ·
+        <a href="javascript:void(0)" onclick="goPage('errors')">AI sai khi nào?</a> ·
+        <a href="javascript:void(0)" onclick="goPage('team')">Thành viên</a>
+      </span>
+    </div>
+  </div>
+</footer>
+
+<!-- ==================== MOBILE BOTTOM TAB BAR ==================== -->
+<div id="mbar" role="navigation" aria-label="Điều hướng di động">
+  <button id="m-intro" class="on" onclick="goPage('intro')"><b>◈</b>Giới thiệu</button>
+  <button id="m-try" onclick="goPage('try')"><b>◎</b>Dùng thử</button>
+  <button id="m-guide" onclick="goPage('guide')"><b>▤</b>Hướng dẫn</button>
+  <button id="m-errors" onclick="goPage('errors')"><b>◫</b>AI sai?</button>
+  <button id="m-team" onclick="goPage('team')"><b>◉</b>Nhóm</button>
+</div>
+
+<!-- ==================== MODAL & TOAST ==================== -->
+<div class="ov" id="ov" onclick="if(event.target===this)closeModal()">
+  <div class="modal" id="modal-body"></div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+/* ==================== CẤU HÌNH TẬP TRUNG (APP_CONFIG) ==================== */
+const DEFAULT_CONFIG = {
+  githubRepo: "https://github.com/chuminhkhanh-hcmus/cashscan-ai",
+  githubReadme: "https://github.com/chuminhkhanh-hcmus/cashscan-ai/blob/main/README.md",
+  sheetsUrl: "https://docs.google.com/spreadsheets/d/1CashScanAI_BangKiemThu18Lan_V1V2/edit#gid=0",
+  modelUrls: { ALL: "", VND: "", USD: "", EUR: "", JPY: "", KRW: "" }
+};
+let APP_CONFIG = (() => {
+  try {
+    const s = JSON.parse(localStorage.getItem("cashscan_cfg_v2") || "null");
+    if (s) return Object.assign({}, DEFAULT_CONFIG, s, { modelUrls: Object.assign({}, DEFAULT_CONFIG.modelUrls, s.modelUrls || {}) });
+  } catch (e) {}
+  return JSON.parse(JSON.stringify(DEFAULT_CONFIG));
+})();
+const saveConfig = () => { try { localStorage.setItem("cashscan_cfg_v2", JSON.stringify(APP_CONFIG)); } catch (e) {} };
+
+/* ==================== DỮ LIỆU TIỀN TỆ & TỶ GIÁ ==================== */
+const CURRENCIES = {
+  VND: { name: "Tiền Việt Nam", code: "VND", rate: 1, tint: "#ecfdf5",
+    denoms: [
+      { id: "VND_10K", label: "10.000đ", val: 10000, bg1: "#a16207", bg2: "#ca8a04", txt: "10.000", note: "Polymer vàng nâu, lưu ý dễ nhầm 200K dưới đèn vàng." },
+      { id: "VND_20K", label: "20.000đ", val: 20000, bg1: "#1d4ed8", bg2: "#2563eb", txt: "20.000", note: "Polymer xanh dương đậm, dễ nhầm 500K khi thiếu sáng." },
+      { id: "VND_50K", label: "50.000đ", val: 50000, bg1: "#be185d", bg2: "#db2777", txt: "50.000", note: "Polymer hồng tím, kích thước trung bình." },
+      { id: "VND_100K", label: "100.000đ", val: 100000, bg1: "#15803d", bg2: "#16a34a", txt: "100.000", note: "Polymer xanh lá cây đặc trưng, dễ nhận diện." },
+      { id: "VND_200K", label: "200.000đ", val: 200000, bg1: "#c2410c", bg2: "#ea580c", txt: "200.000", note: "Polymer đỏ cam, cần tránh bóng đèn vàng gắt." },
+      { id: "VND_500K", label: "500.000đ", val: 500000, bg1: "#0369a1", bg2: "#0284c7", txt: "500.000", note: "Polymer xanh lơ sẫm, kích thước lớn nhất." }
+    ]
+  },
+  USD: { name: "Đô la Mỹ", code: "USD", rate: 25400, tint: "#f0fdf4",
+    denoms: [
+      { id: "USD_1", label: "$1", val: 1, bg1: "#3f6212", bg2: "#4d7c0f", txt: "$1", note: "Tiền giấy xanh xám, chân dung George Washington." },
+      { id: "USD_5", label: "$5", val: 5, bg1: "#4d7c0f", bg2: "#65a30d", txt: "$5", note: "Tông xanh pha tím nhẹ, số 5 lớn góc phải." },
+      { id: "USD_10", label: "$10", val: 10, bg1: "#854d0e", bg2: "#a16207", txt: "$10", note: "Tông vàng cam nhẹ, dễ nhầm $20 nếu cầm nghiêng." },
+      { id: "USD_20", label: "$20", val: 20, bg1: "#166534", bg2: "#15803d", txt: "$20", note: "Mệnh giá phổ biến nhất, tông xanh rêu." },
+      { id: "USD_50", label: "$50", val: 50, bg1: "#7f1d1d", bg2: "#991b1b", txt: "$50", note: "Ánh hồng xanh nhẹ, số 50 đậm." },
+      { id: "USD_100", label: "$100", val: 100, bg1: "#0f766e", bg2: "#0d9488", txt: "$100", note: "Có dải bảo an 3D màu xanh dương ở giữa." }
+    ]
+  },
+  EUR: { name: "Euro", code: "EUR", rate: 26800, tint: "#eef2ff",
+    denoms: [
+      { id: "EUR_5", label: "€5", val: 5, bg1: "#475569", bg2: "#64748b", txt: "€5", note: "Tông xám nhạt, kích thước nhỏ nhất khối Euro." },
+      { id: "EUR_10", label: "€10", val: 10, bg1: "#b91c1c", bg2: "#dc2626", txt: "€10", note: "Tông đỏ ấm, họa tiết cổng vòm La Mã." },
+      { id: "EUR_20", label: "€20", val: 20, bg1: "#1d4ed8", bg2: "#3b82f6", txt: "€20", note: "Tông xanh dương, dễ nhầm VND 20K nếu không khóa phạm vi." },
+      { id: "EUR_50", label: "€50", val: 50, bg1: "#c2410c", bg2: "#f97316", txt: "€50", note: "Tông cam nâu, phổ biến nhất châu Âu." },
+      { id: "EUR_100", label: "€100", val: 100, bg1: "#15803d", bg2: "#22c55e", txt: "€100", note: "Tông xanh lục tươi, kích thước lớn." }
+    ]
+  },
+  JPY: { name: "Yên Nhật", code: "JPY", rate: 168, tint: "#f0f9ff",
+    denoms: [
+      { id: "JPY_1000", label: "¥1.000", val: 1000, bg1: "#1e40af", bg2: "#2563eb", txt: "¥1000", note: "Tông xanh lam đặc trưng của Nhật Bản." },
+      { id: "JPY_2000", label: "¥2.000", val: 2000, bg1: "#047857", bg2: "#059669", txt: "¥2000", note: "Tông xanh lục, in hình cổng Shureimon." },
+      { id: "JPY_5000", label: "¥5.000", val: 5000, bg1: "#6b21a8", bg2: "#9333ea", txt: "¥5000", note: "Tông tím trang nhã, dễ phân biệt." },
+      { id: "JPY_10000", label: "¥10.000", val: 10000, bg1: "#78350f", bg2: "#b45309", txt: "¥10000", note: "Mệnh giá lớn nhất Nhật Bản, tông nâu trầm." }
+    ]
+  },
+  KRW: { name: "Won Hàn Quốc", code: "KRW", rate: 18.2, tint: "#f5f3ff",
+    denoms: [
+      { id: "KRW_1000", label: "₩1.000", val: 1000, bg1: "#0369a1", bg2: "#0ea5e9", txt: "₩1000", note: "Tông xanh trời nhạt." },
+      { id: "KRW_5000", label: "₩5.000", val: 5000, bg1: "#b45309", bg2: "#f59e0b", txt: "₩5000", note: "Tông cam vàng ấm." },
+      { id: "KRW_10000", label: "₩10.000", val: 10000, bg1: "#047857", bg2: "#10b981", txt: "₩10000", note: "Tông xanh ngọc, chân dung Vua Sejong." },
+      { id: "KRW_50000", label: "₩50.000", val: 50000, bg1: "#a16207", bg2: "#eab308", txt: "₩50000", note: "Tông vàng tươi nổi bật." }
+    ]
+  },
+  OTHER: { name: "Vật lạ (Không phải tiền)", code: "OTHER", rate: 0, tint: "#fef2f2",
+    denoms: [
+      { id: "OBJ_CARD", label: "Thẻ SV HCMUS", val: 0, bg1: "#1e3a8a", bg2: "#2563eb", txt: "THẺ SV HCMUS", note: "Thẻ nhựa xanh dương — vật lạ dễ bị nhầm với 20K/500K ở V1." },
+      { id: "OBJ_FLYER", label: "Tờ rơi màu", val: 0, bg1: "#9a3412", bg2: "#ea580c", txt: "TỜ RƠI MÀU", note: "Giấy in màu — vật lạ kiểm thử độ bền mô hình." },
+      { id: "OBJ_HAND", label: "Bàn tay trống", val: 0, bg1: "#334155", bg2: "#475569", txt: "BÀN TAY TRỐNG", note: "Không có tờ tiền trước camera." }
+    ]
+  }
+};
+
+const TEAM = [
+  { name: "Chu Minh Khánh (Leader)", role: "Kiến trúc Web, Huấn luyện AI & Quản trị GitHub", commits: 8, tests: 3 },
+  { name: "Phạm Trí Hùng", role: "Thu dữ liệu VND/USD & Bộ lọc phạm vi Model", commits: 5, tests: 3 },
+  { name: "Trần Thiên Lộc", role: "Giao diện Editorial, SVG Tiền tệ & Trang Hướng dẫn", commits: 5, tests: 3 },
+  { name: "Phan Phúc Tiến", role: "Chế độ khiếm thị, Giọng nói vi-VN & Xuất CSV", commits: 4, tests: 3 },
+  { name: "Thái Gia Kỳ", role: "Kiểm thử 18 lần, Confusion Matrix & Google Sheets", commits: 4, tests: 3 },
+  { name: "Đặng Hoàng Phúc", role: "Phân tích cặp tiền dễ nhầm, Mini-game 60s & Poster", commits: 4, tests: 3 }
+];
+
+/* ==================== 18 ẢNH MẪU KIỂM THỬ CÔNG KHAI ==================== */
+const TEST_SAMPLES = [
+  { id: 1, who: "Chu Minh Khánh", type: "Bình thường", curr: "VND", denom: "VND_500K", cond: "Phẳng, sáng đều 18cm", v1: "VND 500K (91%)", v2: "VND 500K (96%)", ok1: true, ok2: true, light: "normal", reason: "Đạt chuẩn ngay từ V1." },
+  { id: 2, who: "Chu Minh Khánh", type: "Điều kiện khác", curr: "VND", denom: "VND_20K", cond: "Thiếu sáng, gấp nhẹ góc", v1: "VND 500K (79%)", v2: "VND 20K (88%)", ok1: false, ok2: true, light: "dim", reason: "V1 nhầm do cùng màu xanh polymer; V2 đã sửa nhờ thêm mẫu cận số." },
+  { id: 3, who: "Chu Minh Khánh", type: "Vật lạ", curr: "OTHER", denom: "OBJ_CARD", cond: "Thẻ SV HCMUS màu xanh", v1: "VND 20K (82%)", v2: "Vật lạ (92%)", ok1: false, ok2: true, light: "normal", reason: "V1 chưa có lớp Vật lạ nên ép vào 20K; V2 nhận đúng Vật lạ." },
+  { id: 4, who: "Phạm Trí Hùng", type: "Bình thường", curr: "USD", denom: "USD_20", cond: "Phẳng, nền bàn trắng", v1: "USD $20 (89%)", v2: "USD $20 (95%)", ok1: true, ok2: true, light: "normal", reason: "Nhận diện ổn định cả 2 phiên bản." },
+  { id: 5, who: "Phạm Trí Hùng", type: "Điều kiện khác", curr: "USD", denom: "USD_10", cond: "Cầm nghiêng 30°, đèn vàng", v1: "USD $20 (76%)", v2: "USD $10 (84%)", ok1: false, ok2: true, light: "fold", reason: "V1 nhầm $10 ↔ $20 do cùng kích thước; V2 thêm mẫu xoay góc." },
+  { id: 6, who: "Phạm Trí Hùng", type: "Vật lạ", curr: "OTHER", denom: "OBJ_FLYER", cond: "Tờ rơi màu cam đỏ", v1: "VND 200K (78%)", v2: "Vật lạ (89%)", ok1: false, ok2: true, light: "normal", reason: "V1 nhầm màu cam với 200K; V2 tách rõ nhờ lớp Vật lạ." },
+  { id: 7, who: "Trần Thiên Lộc", type: "Bình thường", curr: "EUR", denom: "EUR_50", cond: "Phẳng, ánh sáng phòng", v1: "EUR €50 (87%)", v2: "EUR €50 (94%)", ok1: true, ok2: true, light: "normal", reason: "Màu cam nâu và số 50 rõ nét." },
+  { id: 8, who: "Trần Thiên Lộc", type: "Điều kiện khác", curr: "VND", denom: "VND_10K", cond: "Đèn vàng chiếu gắt", v1: "VND 200K (77%)", v2: "VND 10K (86%)", ok1: false, ok2: true, light: "glare", reason: "Đèn vàng làm lệch màu 10K gần 200K; V2 đã bổ sung mẫu đèn vàng." },
+  { id: 9, who: "Trần Thiên Lộc", type: "Vật lạ", curr: "OTHER", denom: "OBJ_HAND", cond: "Bàn tay trống không cầm tiền", v1: "Vật lạ (76%)", v2: "Vật lạ (95%)", ok1: true, ok2: true, light: "normal", reason: "Độ tin cậy lớp Vật lạ tăng mạnh ở V2." },
+  { id: 10, who: "Phan Phúc Tiến", type: "Bình thường", curr: "JPY", denom: "JPY_1000", cond: "Phẳng, sáng tự nhiên", v1: "JPY ¥1000 (90%)", v2: "JPY ¥1000 (95%)", ok1: true, ok2: true, light: "normal", reason: "Họa tiết xanh lam đặc trưng dễ nhận." },
+  { id: 11, who: "Phan Phúc Tiến", type: "Điều kiện khác", curr: "EUR", denom: "EUR_20", cond: "Gấp mép, ánh sáng yếu", v1: "VND 20K (80%)", v2: "EUR €20 (85%)", ok1: false, ok2: true, light: "fold", reason: "Trùng xanh dương và số 20; V2 cải thiện nhờ phân tách đặc trưng." },
+  { id: 12, who: "Phan Phúc Tiến", type: "Vật lạ", curr: "OTHER", denom: "OBJ_CARD", cond: "Thẻ SV dưới đèn chói", v1: "VND 500K (81%)", v2: "Vật lạ (88%)", ok1: false, ok2: true, light: "glare", reason: "V2 nhận đúng Vật lạ dù có ánh đèn phản chiếu." },
+  { id: 13, who: "Thái Gia Kỳ", type: "Bình thường", curr: "KRW", denom: "KRW_10000", cond: "Phẳng, nền gỗ tối", v1: "KRW ₩10000 (88%)", v2: "KRW ₩10000 (94%)", ok1: true, ok2: true, light: "normal", reason: "Nền tương phản tốt giúp AI đạt 94%." },
+  { id: 14, who: "Thái Gia Kỳ", type: "Điều kiện khác", curr: "EUR", denom: "EUR_50", cond: "Quá xa 35cm, chói mạnh", v1: "VND 50K (76%)", v2: "VND 50K (68% - Chưa chắc)", ok1: false, ok2: false, light: "glare", reason: "Ánh sáng chói lóa mất con số — tình huống giới hạn thực tế của camera." },
+  { id: 15, who: "Thái Gia Kỳ", type: "Vật lạ", curr: "OTHER", denom: "OBJ_FLYER", cond: "Tờ rơi gấp đôi", v1: "EUR €50 (75%)", v2: "Vật lạ (90%)", ok1: false, ok2: true, light: "normal", reason: "V2 không còn ép tờ rơi thành tiền Euro." },
+  { id: 16, who: "Đặng Hoàng Phúc", type: "Bình thường", curr: "VND", denom: "VND_100K", cond: "Phẳng, ánh sáng tự nhiên", v1: "VND 100K (69% - Thấp)", v2: "VND 100K (96%)", ok1: false, ok2: true, light: "normal", reason: "V1 thiếu mẫu 100K nên không qua ngưỡng 75%; V2 đạt 96%." },
+  { id: 17, who: "Đặng Hoàng Phúc", type: "Điều kiện khác", curr: "USD", denom: "USD_20", cond: "Nền bàn nhiều sách vở", v1: "USD $20 (82%)", v2: "USD $20 (91%)", ok1: true, ok2: true, light: "normal", reason: "Hoạt động tốt trên nền phức tạp." },
+  { id: 18, who: "Đặng Hoàng Phúc", type: "Vật lạ", curr: "OTHER", denom: "OBJ_CARD", cond: "Thẻ nhựa xanh trong bóng tối", v1: "VND 500K (84%)", v2: "VND 500K (76%)", ok1: false, ok2: false, light: "dim", reason: "Thiếu sáng nặng làm mất chữ trên thẻ — bài học cần bật đèn khi quét." }
+];
+
+/* ==================== MA TRẬN NHẦM LẪN 6x6 (TỰ TÍNH P/R/F1) ==================== */
+const CM_CLASSES = ["VND", "USD", "EUR", "JPY", "KRW", "Vật lạ"];
+const CM_DATA = {
+  V1: [
+    [15, 1, 2, 0, 1, 1],
+    [1, 14, 2, 1, 1, 1],
+    [3, 1, 14, 0, 1, 1],
+    [1, 1, 0, 15, 2, 1],
+    [1, 1, 1, 2, 14, 1],
+    [6, 3, 3, 2, 2, 4]
+  ],
+  V2: [
+    [19, 0, 1, 0, 0, 0],
+    [0, 18, 1, 0, 0, 1],
+    [1, 0, 18, 0, 0, 1],
+    [0, 0, 0, 19, 1, 0],
+    [0, 0, 0, 1, 19, 0],
+    [1, 0, 1, 0, 0, 18]
+  ]
+};
+
+/* ==================== STATE ==================== */
+let curPage = "intro", aiTab = "demo", modelScope = "ALL";
+let simCurr = "VND", simDenom = "VND_500K", simLight = "normal";
+let thresh = 75, a11yMode = false;
+let demoTimer = null, lastPred = null, lastSpokeSig = "";
+let bonusMode = "count", countTotalVnd = 0, countQty = 0;
+let gameActive = false, gameTimer = null, gameSec = 60, gameTarget = 0, gameCur = 0, gameScore = 0;
+let gameBest = Number(localStorage.getItem("cashscan_best_v2") || 0);
+let scanHistory = JSON.parse(localStorage.getItem("cashscan_hist_v2") || "[]");
+let evalVer = "V2", sampleFilter = "ALL", guideCurr = "VND";
+let tmModel = null, tmCam = null, camRun = false, rafId = null, facing = "environment";
+let rateMeta = { online: false, src: "Tỷ giá tham chiếu Vietcombank", time: "03/12/2026 00:00" };
+
+const $ = id => document.getElementById(id);
+const fmtVnd = n => Math.round(n).toLocaleString("vi-VN") + " đ";
+
+/* ==================== SVG GENERATOR ==================== */
+function makeBillSVG(currKey, denomObj) {
+  const c = CURRENCIES[currKey];
+  if (currKey === "OTHER") {
+    return `<svg viewBox="0 0 260 150" xmlns="http://www.w3.org/2000/svg">
+      <defs><linearGradient id="g_${denomObj.id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="${denomObj.bg1}"/><stop offset="100%" stop-color="${denomObj.bg2}"/></linearGradient></defs>
+      <rect x="4" y="4" width="252" height="142" rx="14" fill="url(#g_${denomObj.id})" stroke="rgba(255,255,255,.35)" stroke-width="2"/>
+      <rect x="18" y="20" width="52" height="62" rx="8" fill="rgba(255,255,255,.2)"/>
+      <rect x="84" y="28" width="146" height="14" rx="6" fill="rgba(255,255,255,.32)"/>
+      <rect x="84" y="54" width="102" height="10" rx="5" fill="rgba(255,255,255,.2)"/>
+      <text x="130" y="122" text-anchor="middle" fill="#fff" font-size="16" font-weight="800" font-family="Be Vietnam Pro,sans-serif">${denomObj.txt}</text>
+    </svg>`;
+  }
+  return `<svg viewBox="0 0 260 150" xmlns="http://www.w3.org/2000/svg">
+    <defs><linearGradient id="g_${denomObj.id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="${denomObj.bg1}"/><stop offset="100%" stop-color="${denomObj.bg2}"/></linearGradient></defs>
+    <rect x="4" y="4" width="252" height="142" rx="14" fill="url(#g_${denomObj.id})" stroke="rgba(255,255,255,.45)" stroke-width="2.5"/>
+    <rect x="14" y="14" width="232" height="122" rx="9" fill="none" stroke="rgba(255,255,255,.28)" stroke-dasharray="5 4" stroke-width="1.5"/>
+    <circle cx="130" cy="75" r="34" fill="rgba(255,255,255,.15)"/>
+    <text x="26" y="40" fill="#fff" font-size="13" font-weight="800" font-family="Be Vietnam Pro,sans-serif">${c.code}</text>
+    <text x="234" y="40" text-anchor="end" fill="#fff" font-size="15" font-weight="800" font-family="Be Vietnam Pro,sans-serif">${denomObj.txt}</text>
+    <text x="130" y="84" text-anchor="middle" fill="#fff" font-size="30" font-weight="800" font-family="Be Vietnam Pro,sans-serif">${denomObj.txt}</text>
+    <text x="130" y="124" text-anchor="middle" fill="rgba(255,255,255,.88)" font-size="11" font-weight="700" font-family="Be Vietnam Pro,sans-serif">${c.name.toUpperCase()}</text>
+  </svg>`;
+}
+
+/* ==================== SPA NAVIGATION ==================== */
+function goPage(p) {
+  if (curPage === "try" && p !== "try") {
+    stopCam();
+    stopDemo();
+    if ("speechSynthesis" in window) speechSynthesis.cancel();
+  }
+  curPage = p;
+  document.querySelectorAll(".page").forEach(el => el.classList.remove("active"));
+  $("page-" + p).classList.add("active");
+  document.querySelectorAll("nav.topnav button, #mbar button").forEach(b => b.classList.remove("on"));
+  $("nav-" + p).classList.add("on");
+  if ($("m-" + p)) $("m-" + p).classList.add("on");
+  window.scrollTo({ top: 0, behavior: "smooth" });
+  if (p === "try" && aiTab === "demo") startDemo();
+}
+
+/* ==================== TOAST & AUDIO ==================== */
+let toastT = null;
+function toast(msg) {
+  const t = $("toast"); t.textContent = msg; t.style.display = "block";
+  clearTimeout(toastT); toastT = setTimeout(() => { t.style.display = "none"; }, 2500);
+}
+function playBeep(isErr) {
+  try {
+    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+    const osc = ctx.createOscillator(), g = ctx.createGain();
+    osc.type = isErr ? "sawtooth" : "sine";
+    osc.frequency.value = isErr ? 240 : 740;
+    g.gain.value = 0.08;
+    osc.connect(g); g.connect(ctx.destination);
+    osc.start(); osc.stop(ctx.currentTime + (isErr ? 0.25 : 0.12));
+  } catch (e) {}
+}
+
+/* ==================== TỶ GIÁ LIVE & MODAL ==================== */
+function renderRates() {
+  $("rate-conn").innerHTML = rateMeta.online
+    ? `<span class="dot-s on"></span>Trực tuyến`
+    : `<span class="dot-s off"></span>Ngoại tuyến - Tỷ giá tham chiếu`;
+  $("rate-src").textContent = rateMeta.src;
+  $("rate-time").textContent = rateMeta.time;
+  $("rate-pills").innerHTML = ["USD","EUR","JPY","KRW"].map(k =>
+    `<span class="rate-pill">1 ${k} = ${CURRENCIES[k].rate.toLocaleString("vi-VN")} đ</span>`
+  ).join("");
+}
+
+async function fetchRates() {
+  const btn = $("btn-rate"); btn.disabled = true; btn.textContent = "Đang tải...";
+  try {
+    const res = await fetch("https://open.er-api.com/v6/latest/VND");
+    if (!res.ok) throw new Error("HTTP");
+    const data = await res.json();
+    if (data && data.rates) {
+      ["USD","EUR","JPY","KRW"].forEach(k => {
+        if (data.rates[k]) CURRENCIES[k].rate = Math.round((1 / data.rates[k]) * 10) / 10;
+      });
+      const now = new Date();
+      rateMeta = {
+        online: true,
+        src: "Open Exchange Rates API (open.er-api.com)",
+        time: now.toLocaleDateString("vi-VN") + " " + now.toLocaleTimeString("vi-VN",{hour:"2-digit",minute:"2-digit"})
+      };
+      renderRates(); renderGuide();
+      toast("Đã cập nhật tỷ giá trực tuyến!");
+    } else throw new Error("Empty");
+  } catch (e) {
+    rateMeta = { online: false, src: "Tỷ giá tham chiếu Vietcombank", time: "03/12/2026 00:00" };
+    renderRates();
+    toast("Không kết nối được API — dùng tỷ giá tham chiếu lưu sẵn.");
+  } finally {
+    btn.disabled = false; btn.textContent = "↻ Cập nhật tỷ giá";
+  }
+}
+
+function openRateModal() {
+  $("modal-body").innerHTML = `
+    <button class="x" onclick="closeModal()">×</button>
+    <div class="chn">BẢNG TỶ GIÁ QUY ĐỔI THAM KHẢO</div>
+    <h2 style="font-size:22px;font-weight:800;margin-bottom:8px">Nguồn: ${rateMeta.src}</h2>
+    <p style="font-size:13px;color:var(--mut);margin-bottom:14px">Cập nhật lúc: <b>${rateMeta.time}</b> · Trạng thái: <b>${rateMeta.online?'Trực tuyến':'Ngoại tuyến'}</b></p>
+    <table>
+      <thead><tr><th>Mã</th><th>Tên tiền tệ</th><th>Tỷ giá sang VND</th><th>Quy đổi mẫu</th></tr></thead>
+      <tbody>
+        ${["USD","EUR","JPY","KRW"].map(k => {
+          const c = CURRENCIES[k], sample = k === "JPY" || k === "KRW" ? 1000 : 10;
+          return `<tr><td><b>${k}</b></td><td>${c.name}</td><td><b>${c.rate.toLocaleString("vi-VN")} đ</b></td><td>${sample} ${k} ≈ ${fmtVnd(sample * c.rate)}</td></tr>`;
+        }).join("")}
+      </tbody>
+    </table>
+    <p style="font-size:12px;color:var(--warn);font-weight:700;margin-top:14px">⚠️ Lưu ý: Số tiền quy đổi chỉ mang tính tham khảo, không thay thế tỷ giá giao dịch ngân hàng.</p>
+  `;
+  $("ov").classList.add("on");
+}
+
+/* ==================== PHẠM VI MODEL (TỔNG HỢP vs RIÊNG) ==================== */
+function setModelScope(scope) {
+  modelScope = scope;
+  document.querySelectorAll("#scope-chips button").forEach(b => b.classList.toggle("pri-on", b.dataset.scope === scope));
+  $("scope-status").textContent = scope === "ALL"
+    ? "🔒 Đang áp dụng: Model Tổng hợp (Đa quốc gia: VND, USD, EUR, JPY, KRW + Vật lạ)"
+    : `🔒 Đang áp dụng: Model Riêng Chỉ ${scope} (${CURRENCIES[scope].name}) — Mọi tiền tệ khác sẽ bị báo NGOÀI PHẠM VI`;
+  $("tm-url-lbl").textContent = scope === "ALL"
+    ? "Link Teachable Machine (Model Tổng hợp)"
+    : `Link Teachable Machine riêng cho ${scope}`;
+  $("tm-url").value = APP_CONFIG.modelUrls[scope] || "";
+  if (aiTab === "demo") runDemoTick();
+}
+function saveScopeUrl(v) { APP_CONFIG.modelUrls[modelScope] = v.trim(); saveConfig(); }
+
+/* ==================== DEMO & CURRENCY MENU ==================== */
+function setAiTab(tab) {
+  aiTab = tab;
+  $("tab-demo").className = tab === "demo" ? "on-demo" : "";
+  $("tab-cam").className = tab === "cam" ? "on-cam" : "";
+  $("pane-demo").style.display = tab === "demo" ? "" : "none";
+  $("pane-cam").style.display = tab === "cam" ? "" : "none";
+  if (tab === "demo") { stopCam(); startDemo(); } else { stopDemo(); }
+}
+
+function renderCurrMenu() {
+  $("curr-menu").innerHTML = Object.keys(CURRENCIES).map(k =>
+    `<button class="chip ${k === simCurr ? 'on' : ''}" onclick="selectCurr('${k}')">${k === 'OTHER' ? 'Vật lạ' : k}</button>`
+  ).join("");
+  const list = CURRENCIES[simCurr].denoms;
+  $("denom-menu").innerHTML = list.map(d =>
+    `<button class="chip ${d.id === simDenom ? 'on' : ''}" onclick="selectDenom('${d.id}')">${d.label}</button>`
+  ).join("");
+}
+function selectCurr(k) { simCurr = k; simDenom = CURRENCIES[k].denoms[0].id; renderCurrMenu(); updateDemoVisual(); runDemoTick(); }
+function selectDenom(id) { simDenom = id; renderCurrMenu(); updateDemoVisual(); runDemoTick(); }
+function setLight(l) {
+  simLight = l;
+  document.querySelectorAll(".light-btn").forEach(b => b.classList.toggle("on", b.dataset.l === l));
+  $("demo-cam-box").className = "cam-box" + (l !== "normal" ? " light-" + l : "");
+  runDemoTick();
+}
+function updateDemoVisual() {
+  const d = CURRENCIES[simCurr].denoms.find(x => x.id === simDenom) || CURRENCIES[simCurr].denoms[0];
+  $("demo-bill-svg").innerHTML = makeBillSVG(simCurr, d);
+  $("demo-bill-name").textContent = `${CURRENCIES[simCurr].name} · ${d.label}`;
+}
+function startDemo() { stopDemo(); runDemoTick(); demoTimer = setInterval(runDemoTick, 950); }
+function stopDemo() { if (demoTimer) { clearInterval(demoTimer); demoTimer = null; } }
+
+function runDemoTick() {
+  if (aiTab !== "demo" || curPage !== "try") return;
+  const denomObj = CURRENCIES[simCurr].denoms.find(x => x.id === simDenom);
+  const outOfScope = modelScope !== "ALL" && simCurr !== "OTHER" && simCurr !== modelScope;
+
+  if (simCurr === "OTHER") {
+    const p = 0.85 + Math.random() * 0.11;
+    applyPrediction({
+      src: "demo", status: "other", curr: "OTHER", denomObj, pct: Math.round(p * 100),
+      bars: [
+        { label: "Vật lạ / Không phải tiền", p, cls: "err" },
+        { label: modelScope === "ALL" ? "VND 20.000đ" : modelScope + " (nhiễu)", p: (1 - p) * 0.6, cls: "" },
+        { label: "USD $20", p: (1 - p) * 0.4, cls: "" }
+      ]
+    });
+    return;
+  }
+
+  if (outOfScope) {
+    const low = 0.22 + Math.random() * 0.16;
+    const scopeDenoms = CURRENCIES[modelScope].denoms;
+    applyPrediction({
+      src: "demo", status: "out_of_scope", curr: simCurr, denomObj, pct: Math.round(low * 100),
+      bars: [
+        { label: `Bị từ chối: ${simCurr} ngoài phạm vi ${modelScope}`, p: 0.64, cls: "warn" },
+        { label: `${modelScope} ${scopeDenoms[0].label} (đoán lệch)`, p: low, cls: "" },
+        { label: "Vật lạ", p: 0.12, cls: "" }
+      ]
+    });
+    return;
+  }
+
+  let topConf = 0.92 + Math.random() * 0.06;
+  if (simLight === "dim") topConf = 0.70 + Math.random() * 0.15;
+  if (simLight === "glare") topConf = 0.62 + Math.random() * 0.18;
+  if (simLight === "fold") topConf = 0.68 + Math.random() * 0.16;
+
+  const pct = Math.round(topConf * 100);
+  const others = modelScope === "ALL"
+    ? ["VND 20.000đ", "USD $20", "EUR €20", "Vật lạ"]
+    : CURRENCIES[modelScope].denoms.slice(0, 3).map(x => `${modelScope} ${x.label}`);
+  const bars = [{ label: `${simCurr} ${denomObj.label}`, p: topConf, cls: pct >= thresh ? "ok" : "warn" }];
+  let rem = 1 - topConf;
+  others.filter(x => x !== `${simCurr} ${denomObj.label}`).slice(0, 3).forEach((lbl, i) => {
+    const v = i === 2 ? rem : rem * 0.5; rem -= v;
+    bars.push({ label: lbl, p: Math.max(0.01, v), cls: "" });
+  });
+  applyPrediction({ src: "demo", status: pct >= thresh ? "ok" : "low", curr: simCurr, denomObj, pct, bars });
+}
+
+/* ==================== LIVE CAMERA (TENSORFLOW.JS + SCOPE FILTER) ==================== */
+async function startCam() {
+  let url = $("tm-url").value.trim() || APP_CONFIG.modelUrls.ALL;
+  if (!url) { $("cam-msg").textContent = "Vui lòng dán link Model Teachable Machine trước khi bật camera."; return; }
+  if (!url.endsWith("/")) url += "/";
+  if (typeof tmImage === "undefined") { $("cam-msg").textContent = "Đang nạp thư viện Teachable Machine, vui lòng thử lại sau 2 giây."; return; }
+  try {
+    $("btn-start").disabled = true;
+    $("cam-msg").textContent = "Đang tải model và xin quyền mở camera...";
+    tmModel = await tmImage.load(url + "model.json", url + "metadata.json");
+    tmCam = new tmImage.Webcam(320, 220, facing === "user");
+    await tmCam.setup({ facingMode: facing });
+    await tmCam.play();
+    $("webcam-wrap").innerHTML = "";
+    $("webcam-wrap").appendChild(tmCam.canvas);
+    $("cam-empty").style.display = "none";
+    camRun = true;
+    $("btn-flip").disabled = false; $("btn-stop").disabled = false;
+    $("cam-msg").textContent = "● LIVE: Camera AI thật đang chạy!";
+    rafId = requestAnimationFrame(camLoop);
+  } catch (e) {
+    stopCam();
+    $("cam-msg").textContent = "Lỗi mở camera hoặc link model không hợp lệ (cần HTTPS & cấp quyền Camera).";
+  } finally { $("btn-start").disabled = false; }
+}
+
+function parseClass(name) {
+  const u = String(name || "").toUpperCase();
+  for (const ck of ["VND","USD","EUR","JPY","KRW"]) {
+    if (u.includes(ck)) {
+      for (const d of CURRENCIES[ck].denoms) {
+        if (u.includes(String(d.val)) || u.includes(d.label.toUpperCase())) return { curr: ck, denomObj: d };
+      }
+      return { curr: ck, denomObj: CURRENCIES[ck].denoms[0] };
+    }
+  }
+  return { curr: "OTHER", denomObj: CURRENCIES.OTHER.denoms[0] };
+}
+
+async function camLoop() {
+  if (!camRun || !tmCam || !tmModel) return;
+  tmCam.update();
+  const raw = await tmModel.predict(tmCam.canvas);
+  const mapped = raw.map(r => {
+    const p = parseClass(r.className);
+    const inScope = modelScope === "ALL" || p.curr === "OTHER" || p.curr === modelScope;
+    return { r, p, inScope };
+  }).sort((a, b) => b.r.probability - a.r.probability);
+
+  const top = mapped[0], pct = Math.round(top.r.probability * 100);
+  const bars = mapped.slice(0, 4).map(x => ({
+    label: x.r.className + (x.inScope ? "" : " (Ngoài phạm vi)"),
+    p: x.r.probability,
+    cls: !x.inScope ? "warn" : (x === top && pct >= thresh && x.p.curr !== "OTHER" ? "ok" : "")
+  }));
+
+  if (!top.inScope) applyPrediction({ src: "cam", status: "out_of_scope", curr: top.p.curr, denomObj: top.p.denomObj, pct, bars });
+  else if (top.p.curr === "OTHER") applyPrediction({ src: "cam", status: "other", curr: "OTHER", denomObj: top.p.denomObj, pct, bars });
+  else applyPrediction({ src: "cam", status: pct >= thresh ? "ok" : "low", curr: top.p.curr, denomObj: top.p.denomObj, pct, bars });
+
+  rafId = requestAnimationFrame(camLoop);
+}
+function stopCam() {
+  camRun = false;
+  if (rafId) { cancelAnimationFrame(rafId); rafId = null; }
+  if (tmCam) { try { tmCam.stop(); } catch (e) {} tmCam = null; }
+  if ($("webcam-wrap")) $("webcam-wrap").innerHTML = "";
+  if ($("cam-empty")) $("cam-empty").style.display = "flex";
+  if ($("btn-flip")) $("btn-flip").disabled = true;
+  if ($("btn-stop")) $("btn-stop").disabled = true;
+}
+async function flipCam() { facing = facing === "user" ? "environment" : "user"; stopCam(); await startCam(); }
+
+/* ==================== KẾT QUẢ & CHẾ ĐỘ KHIẾM THỊ ==================== */
+function setThresh(v) { thresh = Number(v); $("thresh-val").textContent = thresh + "%"; }
+
+function applyPrediction(res) {
+  lastPred = res;
+  const card = $("pred-card"), qf = $("scope-quick-fix");
+  const tag = $("pred-src-tag");
+  tag.className = "src-tag " + (res.src === "demo" ? "demo" : "cam");
+  tag.textContent = res.src === "demo" ? "[MÔ PHỎNG DEMO]" : "[● LIVE CAMERA AI]";
+  $("pred-pct").textContent = res.pct + "%";
+  qf.style.display = "none"; qf.innerHTML = "";
+
+  if (res.status === "ok") {
+    const c = CURRENCIES[res.curr], vndEq = res.denomObj.val * c.rate;
+    card.className = "pred-card ok";
+    if (!a11yMode) card.style.background = c.tint;
+    $("pred-status").className = "badge ok"; $("pred-status").textContent = "Nhận diện rõ";
+    $("pred-title").textContent = `${res.denomObj.label} (${c.code})`;
+    $("pred-sub").textContent = `${c.name} · Quy đổi tham khảo: ${fmtVnd(vndEq)}`;
+  } else if (res.status === "out_of_scope") {
+    card.className = "pred-card warn"; card.style.background = "";
+    $("pred-status").className = "badge warn"; $("pred-status").textContent = "NGOÀI PHẠM VI MODEL";
+    $("pred-title").textContent = `Từ chối: Không thuộc ${modelScope}`;
+    $("pred-sub").textContent = `Bạn đang đưa tờ ${res.curr} trong khi khóa Model Riêng Chỉ ${modelScope}.`;
+    qf.style.display = "flex";
+    qf.innerHTML = `<button class="btn sm pri" onclick="setModelScope('ALL')">Chuyển sang Model Tổng hợp</button>
+      <button class="btn sm o" onclick="setModelScope('${res.curr}')">Chuyển sang Chỉ ${res.curr}</button>`;
+  } else if (res.status === "other") {
+    card.className = "pred-card err"; card.style.background = "";
+    $("pred-status").className = "badge err"; $("pred-status").textContent = "Vật lạ / Không phải tiền";
+    $("pred-title").textContent = "Không phải tờ tiền hợp lệ";
+    $("pred-sub").textContent = "Vui lòng đưa tờ tiền vào giữa khung hình.";
+  } else {
+    card.className = "pred-card warn"; card.style.background = "";
+    $("pred-status").className = "badge warn"; $("pred-status").textContent = `Chưa chắc chắn (<${thresh}%)`;
+    $("pred-title").textContent = "Độ tin cậy thấp";
+    $("pred-sub").textContent = "Hãy giữ phẳng tờ tiền và điều chỉnh ánh sáng.";
+  }
+
+  $("prob-bars").innerHTML = res.bars.map(b => {
+    const p = Math.round(b.p * 100);
+    return `<div class="bar-row"><div class="bar-head"><span>${b.label}</span><span>${p}%</span></div><div class="bar-track"><div class="bar-fill ${b.cls}" style="width:${p}%"></div></div></div>`;
+  }).join("");
+
+  if (a11yMode) {
+    const sig = `${res.status}_${res.curr}_${res.denomObj ? res.denomObj.id : ''}`;
+    if (sig !== lastSpokeSig) { lastSpokeSig = sig; speakCurrentResult(false); }
+  }
+}
+
+function toggleA11y() {
+  a11yMode = !a11yMode; lastSpokeSig = "";
+  document.body.classList.toggle("a11y-mode", a11yMode);
+  const txt = a11yMode ? "👁️ Chế độ hỗ trợ người khiếm thị: ĐANG BẬT" : "👁️ Chế độ hỗ trợ người khiếm thị: TẮT";
+  const hTxt = a11yMode ? "👁️ Khiếm thị: BẬT" : "👁️ Khiếm thị: TẮT";
+  $("btn-a11y").textContent = txt; $("btn-a11y").classList.toggle("on", a11yMode); $("btn-a11y").setAttribute("aria-pressed", String(a11yMode));
+  $("hdr-a11y").textContent = hTxt; $("hdr-a11y").classList.toggle("on", a11yMode); $("hdr-a11y").setAttribute("aria-pressed", String(a11yMode));
+  if (a11yMode) {
+    speakText("Đã bật chế độ hỗ trợ người khiếm thị. Giao diện đã chuyển sang tương phản cao và nút bấm cỡ lớn.");
+    if (curPage === "try") speakCurrentResult(false);
+  } else {
+    if ("speechSynthesis" in window) speechSynthesis.cancel();
+    toast("Đã tắt chế độ hỗ trợ người khiếm thị");
+  }
+}
+function speakText(text) {
+  $("a11y-live").textContent = text;
+  if (!("speechSynthesis" in window)) return;
+  speechSynthesis.cancel();
+  const u = new SpeechSynthesisUtterance(text); u.lang = "vi-VN"; u.rate = 0.96;
+  speechSynthesis.speak(u);
+}
+function speakCurrentResult(manual) {
+  if (!lastPred) return;
+  if (lastPred.status === "ok") {
+    const c = CURRENCIES[lastPred.curr], vndEq = Math.round(lastPred.denomObj.val * c.rate);
+    playBeep(false);
+    speakText(`${c.name}, mệnh giá ${lastPred.denomObj.label}, quy đổi ${vndEq.toLocaleString("vi-VN")} đồng, độ tin cậy ${lastPred.pct} phần trăm.`);
+    if (manual) toast("Đang đọc kết quả bằng tiếng Việt...");
+  } else {
+    playBeep(true);
+    if (navigator.vibrate) navigator.vibrate([120, 60, 120]);
+    const msg = lastPred.status === "out_of_scope"
+      ? `Cảnh báo: Tờ tiền nằm ngoài phạm vi model ${modelScope}.`
+      : "Cảnh báo: Không nhận diện được tờ tiền hợp lệ. Vui lòng kiểm tra lại ánh sáng hoặc vị trí tờ tiền.";
+    speakText(msg);
+  }
+}
+
+/* ==================== LỊCH SỬ QUÉT, CSV, MÁY ĐẾM, MINI-GAME ==================== */
+function commitCurrentBill() {
+  if (!lastPred || lastPred.status !== "ok") {
+    playBeep(true);
+    if (navigator.vibrate) navigator.vibrate(150);
+    toast("Chỉ chốt được khi AI nhận diện rõ tờ tiền hợp lệ!");
+    if (a11yMode) speakCurrentResult(false);
+    return;
+  }
+  const c = CURRENCIES[lastPred.curr], vndEq = Math.round(lastPred.denomObj.val * c.rate);
+  const now = new Date();
+  const row = {
+    time: now.toLocaleTimeString("vi-VN",{hour:"2-digit",minute:"2-digit",second:"2-digit"}) + " " + now.toLocaleDateString("vi-VN",{day:"2-digit",month:"2-digit"}),
+    mode: lastPred.src === "demo" ? "Demo" : "Camera AI",
+    scope: modelScope === "ALL" ? "Tổng hợp" : "Chỉ " + modelScope,
+    curr: c.code, denom: lastPred.denomObj.label, pct: lastPred.pct + "%",
+    rate: c.rate.toLocaleString("vi-VN") + " đ", vnd: vndEq
+  };
+  scanHistory.unshift(row);
+  if (scanHistory.length > 150) scanHistory.pop();
+  try { localStorage.setItem("cashscan_hist_v2", JSON.stringify(scanHistory)); } catch (e) {}
+  renderHistory();
+
+  if (bonusMode === "count") {
+    countTotalVnd += vndEq; countQty++;
+    $("count-total").textContent = fmtVnd(countTotalVnd);
+    $("count-qty").textContent = countQty;
+    playBeep(false);
+    toast(`Đã chốt ${c.code} ${lastPred.denomObj.label} (+${fmtVnd(vndEq)})`);
+    if (a11yMode) speakText(`Đã cộng ${lastPred.denomObj.label}. Tổng cộng ${countTotalVnd.toLocaleString("vi-VN")} đồng.`);
+  } else if (gameActive) {
+    const gf = $("g-curr-filter").value;
+    if (gf !== "ALL" && c.code !== gf) { toast(`Đang chơi lọc Chỉ ${gf}!`); playBeep(true); return; }
+    gameCur += vndEq;
+    $("g-cur").textContent = "Đã trả: " + fmtVnd(gameCur);
+    if (gameCur === gameTarget) {
+      gameScore += 10; $("g-score").textContent = gameScore;
+      if (gameScore > gameBest) { gameBest = gameScore; localStorage.setItem("cashscan_best_v2", gameBest); $("g-best").textContent = gameBest; }
+      playBeep(false); toast("Chính xác! +10 điểm"); nextGameTarget();
+    } else if (gameCur > gameTarget) {
+      playBeep(true); toast("⚠️ Trả lố tiền rồi! Thử lại mục tiêu này.");
+      gameCur = 0; $("g-cur").textContent = "Đã trả: 0 đ (Vừa bị lố!)";
+    }
+  }
+}
+
+function renderHistory() {
+  const tot = scanHistory.reduce((s, x) => s + x.vnd, 0);
+  $("hist-count").textContent = scanHistory.length;
+  $("hist-total").textContent = fmtVnd(tot);
+  if (!scanHistory.length) {
+    $("hist-body").innerHTML = `<tr><td colspan="8" style="text-align:center;color:var(--mut);padding:20px">Chưa có tờ tiền nào được lưu. Bấm "+ Chốt tờ tiền & Lưu lịch sử" để ghi nhận.</td></tr>`;
+    return;
+  }
+  $("hist-body").innerHTML = scanHistory.map(x => `
+    <tr>
+      <td>${x.time}</td>
+      <td><span class="badge ${x.mode==='Demo'?'warn':'ok'}">${x.mode}</span></td>
+      <td>${x.scope}</td>
+      <td><b>${x.curr}</b></td>
+      <td>${x.denom}</td>
+      <td>${x.pct}</td>
+      <td>${x.rate}</td>
+      <td><b style="color:var(--em)">${fmtVnd(x.vnd)}</b></td>
+    </tr>
+  `).join("");
+}
+
+function clearHistory() {
+  scanHistory = []; try { localStorage.removeItem("cashscan_hist_v2"); } catch (e) {}
+  renderHistory(); toast("Đã xóa toàn bộ lịch sử quét");
+}
+
+function exportCSV() {
+  if (!scanHistory.length) { toast("Lịch sử đang trống, chưa có dữ liệu để xuất CSV"); return; }
+  const h = ["Thời gian","Chế độ","Phạm vi Model","Loại tiền","Mệnh giá","Độ tin cậy","Tỷ giá","Quy đổi VND"];
+  const rows = scanHistory.map(x => [x.time,x.mode,x.scope,x.curr,x.denom,x.pct,x.rate,x.vnd].map(v => `"${String(v).replace(/"/g,'""')}"`).join(","));
+  const blob = new Blob(["\uFEFF" + h.join(",") + "\n" + rows.join("\n")], { type: "text/csv;charset=utf-8;" });
+  const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "cashscan-lich-su-quet.csv"; a.click();
+  toast("Đã tải xuống cashscan-lich-su-quet.csv");
+}
+
+function setBonusMode(m) {
+  bonusMode = m;
+  $("bm-count").classList.toggle("on", m === "count");
+  $("bm-game").classList.toggle("on", m === "game");
+  $("box-count").style.display = m === "count" ? "" : "none";
+  $("box-game").style.display = m === "game" ? "" : "none";
+}
+function resetCounter() { countTotalVnd = 0; countQty = 0; $("count-total").textContent = "0 đ"; $("count-qty").textContent = "0"; toast("Đã đặt lại máy đếm"); }
+function speakTotal() { speakText(`Tổng số tiền đã đếm là ${countTotalVnd.toLocaleString("vi-VN")} đồng với ${countQty} tờ tiền.`); }
+
+function startGame() {
+  gameActive = true; gameSec = 60; gameScore = 0;
+  $("g-score").textContent = "0"; $("g-best").textContent = gameBest;
+  nextGameTarget();
+  clearInterval(gameTimer);
+  gameTimer = setInterval(() => {
+    gameSec--; $("g-time").textContent = gameSec + "s";
+    if (gameSec <= 0) { clearInterval(gameTimer); gameActive = false; toast("Hết giờ! Tổng điểm: " + gameScore); }
+  }, 1000);
+}
+function nextGameTarget() {
+  const gf = $("g-curr-filter").value;
+  let pool = [50000, 100000, 200000, 500000, 520000];
+  if (gf === "USD") pool = [25400, 127000, 254000, 508000];
+  if (gf === "EUR") pool = [134000, 268000, 536000, 1340000];
+  gameTarget = pool[Math.floor(Math.random() * pool.length)];
+  gameCur = 0;
+  $("g-target").textContent = fmtVnd(gameTarget);
+  $("g-cur").textContent = "Đã trả: 0 đ";
+}
+
+/* ==================== HƯỚNG DẪN ==================== */
+function renderGuide() {
+  const keys = ["VND","USD","EUR","JPY","KRW"];
+  $("guide-filter").innerHTML = keys.map(k =>
+    `<button class="chip ${k === guideCurr ? 'on' : ''}" onclick="guideCurr='${k}';renderGuide()">${k} · ${CURRENCIES[k].name}</button>`
+  ).join("");
+  const c = CURRENCIES[guideCurr];
+  $("guide-grid").innerHTML = c.denoms.map(d => `
+    <div class="feat-card" style="cursor:pointer;padding:14px" onclick="openBillModal('${guideCurr}','${d.id}')">
+      ${makeBillSVG(guideCurr, d)}
+      <b style="margin-top:10px;font-size:16px">${d.label}</b>
+      <p style="font-size:12px">≈ ${fmtVnd(d.val * c.rate)}</p>
+    </div>
+  `).join("");
+}
+function openBillModal(ck, did) {
+  const c = CURRENCIES[ck], d = c.denoms.find(x => x.id === did);
+  $("modal-body").innerHTML = `
+    <button class="x" onclick="closeModal()">×</button>
+    <div class="chn">${c.name} (${c.code})</div>
+    <h2 style="font-size:26px;font-weight:800;margin-bottom:12px">Mệnh giá ${d.label}</h2>
+    <div style="max-width:330px;margin:0 auto 14px">${makeBillSVG(ck, d)}</div>
+    <p style="font-size:14px;margin-bottom:8px"><b>Đặc điểm nhận diện:</b> ${d.note}</p>
+    <p style="font-size:14px;color:var(--mut);margin-bottom:16px">Quy đổi tham khảo: <b style="color:var(--em)">${fmtVnd(d.val * c.rate)}</b></p>
+    <button class="btn sm" onclick="closeModal();goPage('try');setAiTab('demo');setModelScope('ALL');selectCurr('${ck}');selectDenom('${did}')">Thử nhận diện tờ tiền này →</button>
+  `;
+  $("ov").classList.add("on");
+}
+
+/* ==================== DASHBOARD: TỰ TÍNH P/R/F1 TỪ MA TRẬN 6x6 ==================== */
+function computeMetrics(cm) {
+  const n = cm.length;
+  let total = 0, correct = 0;
+  const rows = [];
+  for (let i = 0; i < n; i++) {
+    let rowSum = 0, colSum = 0;
+    for (let j = 0; j < n; j++) {
+      rowSum += cm[i][j];
+      colSum += cm[j][i];
+      total += cm[i][j];
+    }
+    const tp = cm[i][i];
+    correct += tp;
+    const p = colSum ? (tp / colSum) * 100 : 0;
+    const r = rowSum ? (tp / rowSum) * 100 : 0;
+    const f1 = (p + r) ? (2 * p * r) / (p + r) : 0;
+    rows.push({ c: CM_CLASSES[i], p, r, f1 });
+  }
+  const acc = total ? (correct / total) * 100 : 0;
+  const macroP = rows.reduce((s, x) => s + x.p, 0) / n;
+  const macroR = rows.reduce((s, x) => s + x.r, 0) / n;
+  const macroF1 = rows.reduce((s, x) => s + x.f1, 0) / n;
+  return { acc, macroP, macroR, macroF1, rows };
+}
+
+function setEvalVer(v) {
+  evalVer = v;
+  $("eval-v1").classList.toggle("on", v === "V1");
+  $("eval-v2").classList.toggle("on", v === "V2");
+  $("cm-ver").textContent = v; $("pr-ver").textContent = v;
+  const m = computeMetrics(CM_DATA[v]);
+  const m1 = computeMetrics(CM_DATA.V1);
+  const diff = (a, b) => v === "V1" ? "Bản gốc V1" : `+${(a - b).toFixed(1)}% so với V1`;
+
+  $("kpi-grid").innerHTML = [
+    ["Độ chính xác tổng", m.acc.toFixed(1) + "%", diff(m.acc, m1.acc)],
+    ["Macro Precision", m.macroP.toFixed(1) + "%", diff(m.macroP, m1.macroP)],
+    ["Macro Recall", m.macroR.toFixed(1) + "%", diff(m.macroR, m1.macroR)],
+    ["Macro F1-Score", m.macroF1.toFixed(1) + "%", diff(m.macroF1, m1.macroF1)]
+  ].map(x => `<div class="kpi-card"><div class="lbl">${x[0]}</div><div class="kpi-val">${x[1]}</div><span class="badge ok">${x[2]}</span></div>`).join("");
+
+  let html = `<table class="cm-table"><thead><tr><th>Thực \\ Dự đoán</th>${CM_CLASSES.map(c => `<th>${c}</th>`).join("")}</tr></thead><tbody>`;
+  CM_DATA[v].forEach((row, r) => {
+    html += `<tr><th>${CM_CLASSES[r]}</th>`;
+    row.forEach((val, c) => {
+      const diag = r === c;
+      const bg = diag ? `rgba(5,150,105,${0.18 + (val / 20) * 0.75})` : (val > 0 ? `rgba(220,38,38,${0.14 + (val / 6) * 0.65})` : "#f1f5f9");
+      const col = (diag && val >= 14) || (!diag && val >= 4) ? "#fff" : "#0f172a";
+      html += `<td><div class="cm-cell" style="background:${bg};color:${col}" onclick="showCmInfo(${r},${c},${val})">${val}</div></td>`;
+    });
+    html += `</tr>`;
+  });
+  html += `</tbody></table>`;
+  $("cm-wrap").innerHTML = html;
+
+  $("pr-body").innerHTML = m.rows.map(x => `
+    <tr>
+      <td><b>${x.c}</b></td>
+      <td>${x.p.toFixed(1)}%</td>
+      <td>${x.r.toFixed(1)}%</td>
+      <td><b style="color:${x.f1>=85?'var(--em)':'var(--warn)'}">${x.f1.toFixed(1)}%</b></td>
+    </tr>
+  `).join("");
+}
+
+function showCmInfo(r, c, val) {
+  const act = CM_CLASSES[r], pred = CM_CLASSES[c];
+  $("cm-info").textContent = r === c
+    ? `✅ True Positive (${evalVer}): ${val}/20 mẫu "${act}" được AI nhận diện chính xác.`
+    : `⚠️ Ca nhầm lẫn (${evalVer}): ${val} mẫu thực tế là "${act}" bị AI đoán nhầm sang "${pred}".`;
+}
+
+/* ==================== 18 ẢNH MẪU KIỂM THỬ ==================== */
+function filterSamples(f) {
+  sampleFilter = f;
+  document.querySelectorAll("#sample-filters button").forEach(b => b.classList.toggle("on", b.dataset.f === f));
+  renderSamples();
+}
+function renderSamples() {
+  const who = $("sample-member").value;
+  const list = TEST_SAMPLES.filter(s => (sampleFilter === "ALL" || s.type === sampleFilter) && (who === "ALL" || s.who === who));
+  $("sample-grid").innerHTML = list.map(s => {
+    const dObj = CURRENCIES[s.curr].denoms.find(x => x.id === s.denom);
+    const lCls = s.light !== "normal" ? "light-" + s.light : "";
+    return `<div class="sample-card" onclick="openSampleModal(${s.id})">
+      <div class="sample-thumb ${lCls}">${makeBillSVG(s.curr, dObj)}</div>
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px">
+        <b style="font-size:13px">#${s.id} · ${dObj.label}</b>
+        <span class="badge ${s.ok2?'ok':'err'}">V2: ${s.ok2?'Đúng':'Sai'}</span>
+      </div>
+      <div style="font-size:12px;color:var(--mut)">${s.type} · ${s.who}</div>
+    </div>`;
+  }).join("");
+}
+
+function openSampleModal(id) {
+  const s = TEST_SAMPLES.find(x => x.id === id), dObj = CURRENCIES[s.curr].denoms.find(x => x.id === s.denom);
+  $("modal-body").innerHTML = `
+    <button class="x" onclick="closeModal()">×</button>
+    <div class="chn">MẪU KIỂM THỬ #${s.id} · ${s.type}</div>
+    <h2 style="font-size:23px;font-weight:800;margin-bottom:12px">${CURRENCIES[s.curr].name} — ${dObj.label}</h2>
+    <div class="sample-thumb ${s.light!=='normal'?'light-'+s.light:''}" style="max-width:340px;margin:0 auto 14px">${makeBillSVG(s.curr, dObj)}</div>
+    <p style="font-size:14px;margin-bottom:6px"><b>Thành viên thử:</b> ${s.who}</p>
+    <p style="font-size:14px;margin-bottom:6px"><b>Điều kiện chụp:</b> ${s.cond}</p>
+    <p style="font-size:14px;margin-bottom:12px"><b>Phân tích nguyên nhân:</b> ${s.reason}</p>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+      <div style="padding:12px;border-radius:12px;background:var(--bg);border:1px solid var(--line)">
+        <div class="lbl">Kết quả V1</div><b style="color:${s.ok1?'var(--em)':'var(--err)'}">${s.v1}</b>
+      </div>
+      <div style="padding:12px;border-radius:12px;background:var(--bg);border:1px solid var(--line)">
+        <div class="lbl">Kết quả V2</div><b style="color:${s.ok2?'var(--em)':'var(--err)'}">${s.v2}</b>
+      </div>
+    </div>
+  `;
+  $("ov").classList.add("on");
+}
+
+/* ==================== TEAM & CONFIG ==================== */
+function applyConfigLinks() {
+  $("link-github").href = APP_CONFIG.githubRepo;
+  $("link-readme").href = APP_CONFIG.githubReadme;
+  $("link-sheets").href = APP_CONFIG.sheetsUrl;
+}
+function openConfigModal() {
+  $("modal-body").innerHTML = `
+    <button class="x" onclick="closeModal()">×</button>
+    <div class="chn">CẤU HÌNH LIÊN KẾT NHÓM</div>
+    <h2 style="font-size:22px;font-weight:800;margin-bottom:14px">Cập nhật GitHub Repo & Google Sheets</h2>
+    <div style="display:flex;flex-direction:column;gap:12px">
+      <div><div class="lbl" style="margin-bottom:4px">Link GitHub Repository</div><input id="cfg-gh" type="url" value="${APP_CONFIG.githubRepo}" /></div>
+      <div><div class="lbl" style="margin-bottom:4px">Link README.md</div><input id="cfg-rm" type="url" value="${APP_CONFIG.githubReadme}" /></div>
+      <div><div class="lbl" style="margin-bottom:4px">Link Bảng kiểm thử 18 lần (Google Sheets)</div><input id="cfg-sh" type="url" value="${APP_CONFIG.sheetsUrl}" /></div>
+      <button class="btn sm" onclick="saveConfigModal()">💾 Lưu cấu hình</button>
+    </div>
+  `;
+  $("ov").classList.add("on");
+}
+function saveConfigModal() {
+  APP_CONFIG.githubRepo = $("cfg-gh").value.trim() || DEFAULT_CONFIG.githubRepo;
+  APP_CONFIG.githubReadme = $("cfg-rm").value.trim() || DEFAULT_CONFIG.githubReadme;
+  APP_CONFIG.sheetsUrl = $("cfg-sh").value.trim() || DEFAULT_CONFIG.sheetsUrl;
+  saveConfig(); applyConfigLinks(); closeModal();
+  toast("Đã lưu liên kết GitHub & Google Sheets!");
+}
+function closeModal() { $("ov").classList.remove("on"); }
+
+/* ==================== INIT ==================== */
+window.addEventListener("DOMContentLoaded", () => {
+  renderRates();
+  renderCurrMenu();
+  updateDemoVisual();
+  renderHistory();
+  renderGuide();
+  setEvalVer("V2");
+  applyConfigLinks();
+  $("g-best").textContent = gameBest;
+
+  $("team-list").innerHTML = TEAM.map(m => `
+    <div class="member-item">
+      <div><b>${m.name}</b><span>${m.role}</span></div>
+      <div style="text-align:right;flex-shrink:0">
+        <span class="badge pri" style="background:rgba(52,211,153,.18);color:#6ee7b7">${m.commits} commits · ${m.tests} test</span>
+      </div>
+    </div>
+  `).join("");
+  $("sample-member").innerHTML += TEAM.map(m => {
+    const cleanName = m.name.replace(" (Leader)", "");
+    return `<option value="${cleanName}">${cleanName}</option>`;
+  }).join("");
+  renderSamples();
+
+  addEventListener("scroll", () => {
+    const h = document.documentElement.scrollHeight - innerHeight;
+    $("pg").style.transform = "scaleX(" + (h > 0 ? Math.min(1, scrollY / h) : 0) + ")";
+    $("hdr").classList.toggle("sm", scrollY > 36);
+  }, { passive: true });
+});
+</script>
+</body>
+</html>
