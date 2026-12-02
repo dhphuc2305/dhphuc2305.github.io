@@ -1,9 +1,39 @@
-# 🚂 MONEE
- MONEE là website ứng dụng AI thử nghiệm nhận diện tiền giấy qua camera, được xây dựng cho Đồ án 2 môn **CSC00004 – Nhập môn Công nghệ Thông tin**. Dự án sử dụng mô hình nhóm huấn luyện bằng Teachable Machine và TensorFlow.js để minh họa khả năng cũng như giới hạn của AI khi nhận diện tiền.
+# 💵 MONEE
+ MONEE là ứng dụng web tích hợp trí tuệ nhân tạo chạy trực tiếp trên trình duyệt (TensorFlow.js & Teachable Machine), giúp nhận diện nhanh mệnh giá tiền Việt Nam (VND) cùng 4 ngoại tệ phổ biến (USD, EUR, JPY, KRW), tự động quy đổi sang VND theo tỷ giá cập nhật và hỗ trợ người khiếm thị bằng giọng nói tiếng Việt.
  
--**Website:** [Mở CashScan AI]([ĐIỀN LINK GITHUB PAGES])  
--**Repository:** [Mã nguồn trên GitHub]([ĐIỀN LINK REPOSITORY])
-+**Website:** [ĐIỀN LINK GITHUB PAGES]  
-+**Repository:** [ĐIỀN LINK REPOSITORY]
+-**Website:**  
+-**Repository:** 
++**Website:** 
++**Repository:** (https://github.com/dhphuc2305/monee)
  
- ## Chức năng
+✨ Tính năng nổi bật
+
+Nhận diện đa tiền tệ & Phạm vi Model thực tế:
+
+Hỗ trợ 5 loại tiền tệ (VND, USD, EUR, JPY, KRW — tổng cộng 25 mệnh giá) cùng lớp Vật lạ.
+
+Cho phép chuyển đổi giữa Model Tổng hợp (Đa quốc gia) và Model Riêng (Chỉ VND, Chỉ USD, Chỉ EUR...) để giảm thiểu nhầm lẫn chéo.
+
+Tách bạch Chế độ Demo & AI Camera thật:
+
+Chế độ Demo (Mô phỏng): Kiểm tra trực quan 25 mệnh giá trong 4 điều kiện (Bình thường, Thiếu sáng, Chói đèn, Gấp mép).
+
+AI Camera thật (TensorFlow.js): Kết nối trực tiếp link model từ Teachable Machine, hỗ trợ đổi camera trước/sau trên điện thoại và thanh chỉnh ngưỡng tin cậy (mặc định 75%).
+
+Tỷ giá thời gian thực & Lịch sử quét xuất CSV:
+
+Hiển thị nguồn tỷ giá, thời điểm cập nhật, trạng thái kết nối trực tuyến/ngoại tuyến (lấy từ open.er-api.com, có dự phòng tỷ giá tham chiếu).
+
+Lưu nhật ký từng tờ tiền đã quét (thời gian, chế độ, phạm vi model, tỷ giá, quy đổi VND) và hỗ trợ xuất file .csv chuẩn UTF-8.
+
+Chế độ hỗ trợ người khiếm thị:
+
+Chuyển toàn bộ giao diện sang tương phản cực cao (đen – trắng – vàng), phóng to nút bấm ≥ 64px.
+
+Tự động đọc tên tiền tệ, mệnh giá, số tiền quy đổi, độ tin cậy bằng giọng nói tiếng Việt (vi-VN) kèm âm thanh & rung cảnh báo khi không nhận diện được.
+
+AI điều khiển Web (Tính năng mở rộng):
+
+Máy đếm & Quy đổi tiền tự động: Cộng dồn tổng tiền VND và đọc tổng kết quả.
+
+Mini-game Quầy đổi tiền siêu tốc (60s): Thử thách đưa đúng tờ tiền để đạt mục tiêu quy đổi, báo trả lố và lưu điểm kỷ lục.
