@@ -9,15 +9,17 @@
 
 Nhận diện đa tiền tệ & Phạm vi Model thực tế:
 
-Hỗ trợ 5 loại tiền tệ (VND, USD, EUR, JPY, KRW — tổng cộng 25 mệnh giá) cùng lớp Vật lạ.
+Danh mục gồm 27 mệnh giá thuộc 5 loại tiền tệ (VND, USD, EUR, JPY, KRW) cùng lớp Vật lạ.
 
 Cho phép chuyển đổi giữa Model Tổng hợp (Đa quốc gia) và Model Riêng (Chỉ VND, Chỉ USD, Chỉ EUR...) để giảm thiểu nhầm lẫn chéo.
 
 Tách bạch Chế độ Demo & AI Camera thật:
 
-Chế độ Demo (Mô phỏng): Kiểm tra trực quan 25 mệnh giá trong 4 điều kiện (Bình thường, Thiếu sáng, Chói đèn, Gấp mép).
+Chế độ Demo (Mô phỏng): Kiểm tra trực quan 27 mệnh giá trong 4 điều kiện (Bình thường, Thiếu sáng, Chói đèn, Gấp mép).
 
 AI Camera thật (TensorFlow.js): Kết nối trực tiếp link model từ Teachable Machine, hỗ trợ đổi camera trước/sau trên điện thoại và thanh chỉnh ngưỡng tin cậy (mặc định 75%).
+
+Để dùng model tích hợp, mở **Camera AI thật (TM)**, chọn **Model Riêng: Chỉ VND** rồi bấm **Bật Camera AI thật** và cấp quyền camera. Model có 9 lớp mệnh giá VND từ 1.000đ đến 500.000đ. Bạn có thể nhập link Teachable Machine khác theo phạm vi đã chọn.
 
 Tỷ giá thời gian thực & Lịch sử quét xuất CSV:
 

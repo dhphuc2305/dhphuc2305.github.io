@@ -519,7 +519,7 @@ footer .fw{font-size:clamp(54px,16vw,190px);font-weight:800;letter-spacing:-.05e
           <button class="btn o" onclick="goPage('errors')">Xem Dashboard đánh giá mô hình</button>
         </div>
         <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:24px">
-          <span class="pill-tag"><b>5 loại tiền tệ</b> · 24 mệnh giá</span>
+          <span class="pill-tag"><b>5 loại tiền tệ</b> · 27 mệnh giá</span>
           <span class="pill-tag"><b>Model Tổng hợp &amp; Riêng</b></span>
           <span class="pill-tag"><b>Hỗ trợ khiếm thị</b> · Giọng vi-VN</span>
           <span class="pill-tag"><b>100% cục bộ</b> · Bảo mật camera</span>
@@ -709,7 +709,7 @@ footer .fw{font-size:clamp(54px,16vw,190px);font-weight:800;letter-spacing:-.05e
               <div id="webcam-wrap"></div>
               <div id="cam-empty" style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:18px">
                 <p style="font-weight:800;font-size:14px">Camera AI đang tắt</p>
-                <p style="font-size:12px;color:#94a3b8;margin-top:4px">Dán link Teachable Machine (https://) rồi bấm Bật Camera AI thật</p>
+                <p style="font-size:12px;color:#94a3b8;margin-top:4px">Bấm Bật Camera AI thật để bắt đầu.</p>
               </div>
             </div>
 
@@ -871,7 +871,7 @@ footer .fw{font-size:clamp(54px,16vw,190px);font-weight:800;letter-spacing:-.05e
         </div>
       </div>
 
-      <div class="chn">THƯ VIỆN 5 LOẠI TIỀN TỆ (24 MỆNH GIÁ)</div>
+      <div class="chn">THƯ VIỆN 5 LOẠI TIỀN TỆ (27 MỆNH GIÁ)</div>
       <h3 style="font-size:22px;font-weight:800;margin-bottom:12px">Bấm vào từng tờ tiền để xem đặc điểm nhận diện &amp; thử mô phỏng ngay</h3>
       <div style="display:flex;flex-wrap:wrap;gap:6px" id="guide-filter"></div>
       <div class="four" id="guide-grid" style="margin-top:14px"></div>
@@ -1108,7 +1108,11 @@ const DEFAULT_CONFIG = {
   githubRepo: "",
   githubReadme: "",
   sheetsUrl: "",
-  modelUrls: { ALL: "", VND: "", USD: "", EUR: "", JPY: "", KRW: "" }
+  modelUrls: {
+    ALL: "",
+    VND: "https://teachablemachine.withgoogle.com/models/_zftzpMnt/",
+    USD: "", EUR: "", JPY: "", KRW: ""
+  }
 };
 
 let APP_CONFIG = (() => {
@@ -1134,7 +1138,10 @@ const CURRENCY_META = {
 };
 
 const BILL_CATALOG = [
-  // VND (6 mệnh giá)
+  // VND (9 mệnh giá)
+  { id: "VND_1000",   currency: "VND", amount: 1000,   label: "1.000đ",   bg1: "#57534e", bg2: "#a8a29e", txt: "1.000",   note: "Tiền giấy cotton, tông xám nâu." },
+  { id: "VND_2000",   currency: "VND", amount: 2000,   label: "2.000đ",   bg1: "#78350f", bg2: "#b45309", txt: "2.000",   note: "Tiền giấy cotton, tông nâu." },
+  { id: "VND_5000",   currency: "VND", amount: 5000,   label: "5.000đ",   bg1: "#075985", bg2: "#0284c7", txt: "5.000",   note: "Tiền giấy cotton, tông xanh." },
   { id: "VND_10000",  currency: "VND", amount: 10000,  label: "10.000đ",  bg1: "#a16207", bg2: "#ca8a04", txt: "10.000",  note: "Polymer vàng nâu, lưu ý dễ nhầm 200K dưới đèn vàng." },
   { id: "VND_20000",  currency: "VND", amount: 20000,  label: "20.000đ",  bg1: "#1d4ed8", bg2: "#2563eb", txt: "20.000",  note: "Polymer xanh dương đậm, dễ nhầm 500K hoặc 1.000 KRW khi thiếu sáng." },
   { id: "VND_50000",  currency: "VND", amount: 50000,  label: "50.000đ",  bg1: "#be185d", bg2: "#db2777", txt: "50.000",  note: "Polymer hồng tím, kích thước trung bình." },
@@ -1182,7 +1189,7 @@ BILL_CATALOG.forEach(b => { CLASS_ID_MAP[b.id] = b.id; });
 ["OTHER","VAT_LA","VATLA","NON_BANKNOTE","BACKGROUND","NONE","KHONG_PHAI_TIEN"].forEach(k => { CLASS_ID_MAP[k] = "OTHER"; });
 
 /* ==================== 4. HÀM parseClassToBill() CHUẨN XÁC (KHÔNG DÙNG includes() LỖI) ==================== */
-function parseClassToBill(rawClassName) {
+function parseClassToBill(rawClassName, modelUrl) {
   if (typeof rawClassName !== "string" || !rawClassName.trim()) {
     return { valid: false, status: "INVALID_CLASS", rawClassName: String(rawClassName || "") };
   }
@@ -1193,9 +1200,11 @@ function parseClassToBill(rawClassName) {
     .toUpperCase()
     .replace(/[\s\-]+/g, "_");
 
-  // 1) Khớp trực tiếp theo ID chuẩn hóa trong CLASS_ID_MAP
-  if (CLASS_ID_MAP[normalized]) {
-    const bill = BILL_BY_ID[CLASS_ID_MAP[normalized]];
+  // 1) Khớp ID chuẩn hoặc nhãn viết tắt của model VND tích hợp
+  const vndShortLabel = modelUrl === DEFAULT_CONFIG.modelUrls.VND && normalized.match(/^(\d+)K$/);
+  const billId = vndShortLabel ? `VND_${Number(vndShortLabel[1]) * 1000}` : CLASS_ID_MAP[normalized];
+  const bill = BILL_BY_ID[billId];
+  if (bill) {
     return { valid: true, status: bill.currency === "OTHER" ? "OTHER" : "EXACT_BILL", bill, currency: bill.currency, amount: bill.amount, rawClassName: raw };
   }
 
@@ -1449,7 +1458,15 @@ function openRateModal() {
 }
 
 /* ==================== 11. PHẠM VI MODEL (TỔNG HỢP vs RIÊNG) ==================== */
+function getScopeModelUrl(scope) {
+  return APP_CONFIG.modelUrls[scope] || DEFAULT_CONFIG.modelUrls[scope];
+}
+
 function setModelScope(scope) {
+  if (scope !== activeScope && (camRun || $("btn-start").disabled)) {
+    stopCam();
+    $("cam-msg").textContent = "Phạm vi model đã đổi. Bấm Bật Camera AI thật để tiếp tục.";
+  }
   activeScope = scope;
   lastSpokeSig = "";
   document.querySelectorAll("#scope-chips button").forEach(b => b.classList.toggle("pri-on", b.dataset.scope === scope));
@@ -1459,7 +1476,8 @@ function setModelScope(scope) {
   $("tm-url-lbl").textContent = scope === "ALL"
     ? "Link Teachable Machine (Model Tổng hợp)"
     : `Link Teachable Machine riêng cho ${scope}`;
-  $("tm-url").value = APP_CONFIG.modelUrls[scope] || "";
+  $("tm-url").value = getScopeModelUrl(scope);
+  $("tm-url").placeholder = DEFAULT_CONFIG.modelUrls[scope] || "https://teachablemachine.withgoogle.com/models/xxxxx/";
   if (aiTab === "demo") runDemoTick();
 }
 
@@ -1478,7 +1496,13 @@ function setAiTab(tab) {
   $("tab-cam").setAttribute("aria-selected", String(tab === "cam"));
   $("pane-demo").style.display = tab === "demo" ? "" : "none";
   $("pane-cam").style.display = tab === "cam" ? "" : "none";
-  if (tab === "demo") { stopCam(); startDemo(); } else { stopDemo(); }
+  if (tab === "demo") {
+    stopCam();
+    startDemo();
+  } else {
+    stopDemo();
+    if (activeScope === "ALL" && !getScopeModelUrl("ALL")) setModelScope("VND");
+  }
 }
 
 function getDemoItems(curr) {
@@ -1581,7 +1605,7 @@ function runDemoTick() {
 
 /* ==================== 13. CAMERA AI THẬT (CHỐNG RACE CONDITION & BẮT LỖI) ==================== */
 async function startCam() {
-  let url = $("tm-url").value.trim() || APP_CONFIG.modelUrls[activeScope] || APP_CONFIG.modelUrls.ALL;
+  let url = $("tm-url").value.trim() || getScopeModelUrl(activeScope) || getScopeModelUrl("ALL");
   if (!isValidHttpUrl(url)) {
     $("cam-msg").textContent = "Vui lòng dán link Teachable Machine hợp lệ (bắt đầu bằng https://).";
     return;
@@ -1623,7 +1647,7 @@ async function startCam() {
     $("btn-flip").disabled = false;
     $("btn-stop").disabled = false;
     $("cam-msg").textContent = "● LIVE AI: Camera thật đang hoạt động cục bộ trên trình duyệt.";
-    camRafId = requestAnimationFrame(() => camLoop(mySession));
+    camRafId = requestAnimationFrame(() => camLoop(mySession, url));
   } catch (err) {
     if (mySession === camSessionId) {
       stopCam();
@@ -1634,7 +1658,7 @@ async function startCam() {
   }
 }
 
-async function camLoop(sessionId) {
+async function camLoop(sessionId, modelUrl) {
   if (!camRun || sessionId !== camSessionId || !tmCam || !tmModel) return;
   try {
     tmCam.update();
@@ -1643,7 +1667,7 @@ async function camLoop(sessionId) {
     consecutivePredErrors = 0;
 
     const mapped = rawPreds.map(r => {
-      const parsed = parseClassToBill(r.className);
+      const parsed = parseClassToBill(r.className, modelUrl);
       const inScope = !parsed.valid
         ? true
         : (activeScope === "ALL" || parsed.currency === "OTHER" || parsed.currency === activeScope);
@@ -1672,6 +1696,7 @@ async function camLoop(sessionId) {
       }
     }
   } catch (err) {
+    if (!camRun || sessionId !== camSessionId) return;
     consecutivePredErrors++;
     if (consecutivePredErrors > 5) {
       stopCam();
@@ -1682,7 +1707,7 @@ async function camLoop(sessionId) {
   }
 
   if (camRun && sessionId === camSessionId) {
-    camRafId = requestAnimationFrame(() => camLoop(sessionId));
+    camRafId = requestAnimationFrame(() => camLoop(sessionId, modelUrl));
   }
 }
 
@@ -1701,6 +1726,7 @@ function stopCam() {
   }
   if ($("webcam-wrap")) $("webcam-wrap").innerHTML = "";
   if ($("cam-empty")) $("cam-empty").style.display = "flex";
+  if ($("btn-start")) $("btn-start").disabled = false;
   if ($("btn-flip")) $("btn-flip").disabled = true;
   if ($("btn-stop")) $("btn-stop").disabled = true;
 }
@@ -1714,7 +1740,7 @@ async function flipCam() {
 function setThresh(v) { thresh = Number(v); $("thresh-val").textContent = thresh + "%"; }
 
 function applyPrediction(res) {
-  lastPred = res;
+  lastPred = { ...res, scope: activeScope };
   const card = $("pred-card"), qf = $("scope-quick-fix"), tag = $("pred-src-tag");
   tag.className = "src-tag " + (res.src === "DEMO" ? "demo" : "cam");
   tag.textContent = res.src === "DEMO" ? "[DEMO MÔ PHỎNG]" : "[● LIVE CAMERA AI]";
@@ -1826,7 +1852,7 @@ function commitCurrentBill() {
   const row = {
     time: now.toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit", second: "2-digit" }) + " " + now.toLocaleDateString("vi-VN", { day: "2-digit", month: "2-digit" }),
     source: lastPred.src, // "DEMO" hoặc "CAMERA"
-    scope: activeScope === "ALL" ? "Tổng hợp" : "Chỉ " + activeScope,
+    scope: lastPred.scope === "ALL" ? "Tổng hợp" : "Chỉ " + lastPred.scope,
     curr: c.code,
     denom: lastPred.bill.label,
     pct: lastPred.pct + "%",
@@ -2213,6 +2239,7 @@ function closeModal() { $("ov").classList.remove("on"); }
 window.addEventListener("DOMContentLoaded", () => {
   renderRates();
   fetchRates(false); // Tự động lấy tỷ giá khi mở website
+  setModelScope(activeScope);
   renderCurrMenu();
   updateDemoVisual();
   renderCounter();
