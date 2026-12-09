@@ -6,7 +6,7 @@
 export const CONFIG = {
   // Link model Teachable Machine (Export Model → Tensorflow.js → Upload my model).
   // Nhớ giữ dấu "/" ở cuối. Để trống thì trang Quét sẽ hiện ô cho người dùng tự dán link.
-  MODEL_URL: "https://teachablemachine.withgoogle.com/models/_zftzpMnt/",
+  MODEL_URL: "https://teachablemachine.withgoogle.com/models/8RWb0O20s/",
 
   // Link repo GitHub công khai của nhóm
   REPO_URL: "https://github.com/dhphuc2305/monee",

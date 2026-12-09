@@ -20,7 +20,7 @@ import { CONFIG } from "./config.js";
 
 /* ---------------------------------------------------------
    Đọc tên lớp của Teachable Machine → mệnh giá
-   Nhận được: "1k", "500k", "500000", "500.000", "VND_500000", "Tờ 500 nghìn"
+   Chỉ nhận nhãn mệnh giá VND, ví dụ "1k", "500.000", "VND_500000", "Tờ 500 nghìn"
    Lớp vật lạ: "Vật lạ", "OTHER", "Nền", "Background", "Không phải tiền"
    --------------------------------------------------------- */
 export function parseClass(name) {
@@ -28,10 +28,11 @@ export function parseClass(name) {
     .normalize("NFD").replace(/[̀-ͯ]/g, "")   // bỏ dấu tiếng Việt
     .replace(/đ/gi, "d").toUpperCase().trim();
   if (!s) return { kind: "unknown" };
-  if (/\b(OTHER|VAT ?LA|VATLA|NEN|BACKGROUND|NONE|KHONG ?PHAI ?TIEN|NOTHING)\b/.test(s.replace(/_/g, " "))) {
+  const label = s.replace(/_/g, " ").replace(/\s+/g, " ").trim();
+  if (/\b(OTHER|VAT ?LA|VATLA|NEN|BACKGROUND|NONE|NO ?MONEY|KHONG ?PHAI ?TIEN|NOTHING)\b/.test(label)) {
     return { kind: "other" };
   }
-  const m = s.match(/(\d[\d.,\s]*\d|\d)\s*(K|NGHIN|NGAN)?/);
+  const m = label.match(/^(?:VND\s+)?(?:TO\s+)?(\d[\d., ]*\d|\d)\s*(K|NGHIN|NGAN)?(?:\s+(?:VND|DONG))?$/);
   if (!m) return { kind: "unknown" };
   let v = Number(m[1].replace(/[.,\s]/g, ""));
   if (m[2]) v *= 1000;
