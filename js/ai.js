@@ -141,7 +141,9 @@ export class MoneeAI extends EventTarget {
   async start(url, mount) {
     url = String(url || "").trim();
     if (url && !url.endsWith("/")) url += "/";
-    if (!/^https:\/\/.+/.test(url)) {
+    // Đường dẫn trong dự án (vd "./model/") → đổi thành link đầy đủ theo trang đang mở
+    try { if (url && !/^https?:\/\//.test(url)) url = new URL(url, location.href).href; } catch { url = ""; }
+    if (!/^https?:\/\/.+/.test(url)) {
       this.emit("status", { state: "error", code: "NO_MODEL", text: "Chưa có link model. Dán link Teachable Machine (bắt đầu bằng https://)." });
       return false;
     }
