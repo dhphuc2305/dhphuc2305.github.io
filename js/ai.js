@@ -26,7 +26,7 @@ import { CONFIG } from "./config.js";
      "USD_100", "USD 1", "$20", "100 dollar"
      "EUR_50", "€5", "50 euro"
      "CNY_100", "RMB 20", "¥10", "50 yuan", "100 te"
-   Lớp vật lạ: "Vật lạ", "OTHER", "Nền", "Background", "Không phải tiền"
+   Lớp vật lạ: "Vật lạ", "nhiễu", "No money", "OTHER", "Nền", "Background", "Không phải tiền"
    --------------------------------------------------------- */
 // Từ khóa đứng riêng (không dính chữ cái khác), nhưng được dính số: "USD100", "EUR5" đều nhận
 const word = list => new RegExp(`(?<![A-Z])(${list})(?![A-Z])`);
@@ -42,7 +42,7 @@ export function parseClass(name) {
     .normalize("NFD").replace(/[̀-ͯ]/g, "")   // bỏ dấu tiếng Việt
     .replace(/đ/gi, "d").toUpperCase().replace(/[_-]/g, " ").trim();
   if (!s) return { kind: "unknown" };
-  if (/\b(OTHER|VAT ?LA|VATLA|NEN|BACKGROUND|NONE|KHONG ?PHAI ?TIEN|NOTHING)\b/.test(s)) {
+  if (/\b(OTHER|VAT ?LA|VATLA|NEN|NHIEU|NOISE|BACKGROUND|NONE|NO ?MONEY|KHONG ?PHAI ?TIEN|NOTHING)\b/.test(s)) {
     return { kind: "other" };
   }
   const cur = (SYMBOLS.find(([, sym]) => s.includes(sym)) || CUR_RULES.find(([, re]) => re.test(s)) || ["VND"])[0];
@@ -111,6 +111,8 @@ function explain(err) {
     case "LibTimeout":
       return "Không tải được thư viện AI. Kiểm tra kết nối mạng rồi tải lại trang.";
     default:
+      // Thư viện Teachable Machine báo lỗi camera bằng một chuỗi chữ ("Could not open your camera…")
+      if (/camera|webcam|getUserMedia/i.test(String((err && err.message) || err))) return "Không mở được camera. Cho phép trình duyệt dùng camera (biểu tượng ổ khóa cạnh thanh địa chỉ) rồi thử lại.";
       return "Không tải được model. Kiểm tra link Teachable Machine trong js/config.js và kết nối mạng.";
   }
 }

@@ -65,9 +65,11 @@ Web cũng hiểu cách viết khác: `$100`, `€50`, `¥20`, `RMB 20`, `50 euro
 
 Thử giao diện không cần tiền: `monee.simulate(100, "USD")`, `monee.simulate(50, "EUR")`, `monee.simulate(20, "CNY")`.
 
-### Model hiện tại (`model/`)
+### Các model
 
-Model trong thư mục `model/` nhận **16 lớp**: 9 tờ tiền Việt, 6 tờ đô la Mỹ (1, 2, 5, 10, 50, 100 — **chưa có tờ 20 đô**) và `Vat_la`. Được train trên máy bằng đúng thư viện Teachable Machine mà web dùng (tfjs 1.7.4, MobileNet v2 α=0.35), 2.101 ảnh, 60 epoch.
+Web đang dùng **model của Lộc** (`JIOfcebrC`, 9 tờ tiền Việt + lớp `nhiễu`). Đổi model ở `MODEL_URL` trong `js/config.js`; các link khác được ghi sẵn trong file đó.
+
+Model trong thư mục `model/` (để dùng thì đặt `MODEL_URL: "./model/"`) nhận **16 lớp**: 9 tờ tiền Việt, 6 tờ đô la Mỹ (1, 2, 5, 10, 50, 100 — **chưa có tờ 20 đô**) và `Vat_la`. Được train trên máy bằng đúng thư viện Teachable Machine mà web dùng (tfjs 1.7.4, MobileNet v2 α=0.35), 2.101 ảnh, 60 epoch.
 
 Độ chính xác trên 372 ảnh **không dùng để train**: **89%**. Tiền đô 68/72, Vật lạ 22/23. Yếu nhất là tờ 1.000 (20/35, hay bị nhầm sang 500k và 5k). Chi tiết ở `model/report.json`. Đây là số đo trên ảnh có sẵn; nhóm vẫn cần thử với tiền thật qua camera.
 

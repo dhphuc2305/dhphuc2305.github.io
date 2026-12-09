@@ -6,9 +6,12 @@
 export const CONFIG = {
   // Link model Teachable Machine (Export Model → Tensorflow.js → Upload my model).
   // Nhớ giữ dấu "/" ở cuối. Để trống thì trang Quét sẽ hiện ô cho người dùng tự dán link.
-  // Model mới (9 tờ tiền Việt + 6 tờ đô la Mỹ + Vật lạ) nằm ngay trong thư mục model/ của web.
-  // Model cũ (chỉ tiền Việt): "https://teachablemachine.withgoogle.com/models/_zftzpMnt/"
-  MODEL_URL: "./model/",
+  // Model của Lộc (09/12): 9 tờ tiền Việt + lớp "nhiễu".
+  // Các model khác:
+  //   "./model/"  → 9 tờ tiền Việt + 6 tờ đô la Mỹ + Vật lạ (train trên máy, thư mục model/)
+  //   "https://teachablemachine.withgoogle.com/models/8RWb0O20s/" → bản của Kỳ (9 tờ + "No money")
+  //   "https://teachablemachine.withgoogle.com/models/_zftzpMnt/" → bản đầu tiên
+  MODEL_URL: "https://teachablemachine.withgoogle.com/models/JIOfcebrC/",
 
   // Link repo GitHub công khai của nhóm
   REPO_URL: "https://github.com/dhphuc2305/monee",
