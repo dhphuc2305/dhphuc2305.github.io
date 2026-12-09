@@ -25,6 +25,9 @@ export const CONFIG = {
   // Thời gian giữa 2 lần dự đoán (mili giây). 110ms ≈ 9 lần/giây: đủ nhanh mà không nóng máy
   PREDICT_EVERY_MS: 110,
 
+  // Chờ hiệu ứng mở khóa/sóng nước hoàn tất trước khi nhận tờ tiếp theo
+  SCAN_COOLDOWN_MS: 2200,
+
   // Ngưỡng chắc chắn mặc định (0..1). Người dùng chỉnh được bằng thanh trượt ở trang Quét
   DEFAULT_THRESHOLD: 0.8
 };

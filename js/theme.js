@@ -127,7 +127,18 @@ export async function ripple(note, ox = innerWidth / 2, oy = innerHeight / 2) {
   return ripple2D(note, ox, oy);
 }
 
-function ripple2D(note, ox, oy) {
+export async function rippleChroma(colors, ox = innerWidth / 2, oy = innerHeight / 2, onCover) {
+  if (reduceMotion()) return;
+  while (busy) await new Promise(resolve => setTimeout(resolve, 50));
+  busy = true;
+  try {
+    await ripple2D(null, ox, oy, colors, onCover);
+  } finally {
+    busy = false;
+  }
+}
+
+function ripple2D(note, ox, oy, palette = null, onCover) {
   return new Promise(resolve => {
     if (!fxCanvas) {
       fxCanvas = document.createElement("canvas");
@@ -136,6 +147,13 @@ function ripple2D(note, ox, oy) {
       document.body.appendChild(fxCanvas);
     }
     const ctx = fxCanvas.getContext("2d");
+    if (!ctx) {
+      fxCanvas.classList.remove("on");
+      busy = false;
+      console.warn("Không thể chạy sóng nước: trình duyệt không cấp được canvas 2D.");
+      resolve();
+      return;
+    }
     const dpr = Math.min(devicePixelRatio || 1, 1.5);
     const W = innerWidth, H = innerHeight;
     fxCanvas.width = W * dpr; fxCanvas.height = H * dpr;
@@ -164,21 +182,42 @@ function ripple2D(note, ox, oy) {
       ctx.clearRect(0, 0, W, H);
       for (let k = 3; k >= 1; k--) {               // các vòng sóng đi trước
         wobbly(r + k * 34 * (1 - p * 0.6), t + k * 90);
-        ctx.lineWidth = 2.5; ctx.strokeStyle = hexA(note.c2, (0.45 / k) * (1 - p * 0.7)); ctx.stroke();
+        const color = palette ? palette[(k * 3) % palette.length] : note.c2;
+        ctx.lineWidth = 2.5; ctx.strokeStyle = hexA(color, (0.45 / k) * (1 - p * 0.7)); ctx.stroke();
       }
       wobbly(r, t);                                 // khối nước màu mới
-      const g = ctx.createRadialGradient(ox, oy, 0, ox, oy, r);
-      const band = Math.max(0, 1 - 140 / r);
-      g.addColorStop(0, hexA(note.c3, 0.97));
-      g.addColorStop(band, hexA(note.c3, 0.97));
-      g.addColorStop(Math.min(1, band + (1 - band) * 0.6), hexA(note.c2, 0.85));
-      g.addColorStop(1, hexA(note.c1, 0.9));
-      ctx.fillStyle = g; ctx.fill();
+      if (palette) {
+        const chroma = ctx.createConicGradient(-Math.PI / 2, ox, oy);
+        palette.forEach((color, i) => chroma.addColorStop(i / palette.length, color));
+        chroma.addColorStop(1, palette[0]);
+        wobbly(r, t);
+        ctx.fillStyle = chroma;
+        ctx.fill();
+
+        const sheen = ctx.createLinearGradient(0, H, W, 0);
+        sheen.addColorStop(0, "rgba(255,255,255,.52)");
+        sheen.addColorStop(1, "rgba(255,255,255,.28)");
+        wobbly(r, t);
+        ctx.fillStyle = sheen;
+        ctx.fill();
+      } else {
+        const g = ctx.createRadialGradient(ox, oy, 0, ox, oy, r);
+        const band = Math.max(0, 1 - 140 / r);
+        g.addColorStop(0, hexA(note.c3, 0.97));
+        g.addColorStop(band, hexA(note.c3, 0.97));
+        g.addColorStop(Math.min(1, band + (1 - band) * 0.6), hexA(note.c2, 0.85));
+        g.addColorStop(1, hexA(note.c1, 0.9));
+        ctx.fillStyle = g; ctx.fill();
+      }
       wobbly(Math.max(1, r - 10), t + 40);         // đường sáng như mặt nước bắt đèn
       ctx.lineWidth = 2; ctx.strokeStyle = "rgba(255,255,255,.75)"; ctx.stroke();
 
       if (p < 1) { requestAnimationFrame(frame); return; }
-      applyTheme(note, { instant: true });          // sóng đã phủ kín → đổi theme bên dưới
+      if (palette) {
+        if (onCover) onCover();
+      } else {
+        applyTheme(note, { instant: true }); // sóng đã phủ kín → đổi theme bên dưới
+      }
       requestAnimationFrame(() => {
         fxCanvas.classList.remove("on");            // rồi cho lớp nước mờ dần
         setTimeout(() => { ctx.clearRect(0, 0, W, H); busy = false; resolve(); }, 520);

@@ -96,7 +96,11 @@ export function initScan() {
     msg.classList.toggle("err", state === "error");
     if (state === "error") toast("Chưa bật được camera. Xem hướng dẫn ngay dưới khung.", "err");
     if (state === "error" && e.detail.code === "NO_MODEL") { $("model-box").hidden = false; urlField.classList.add("invalid"); urlField.focus(); }
-    if (state !== "live") { setRing(0); setHold(0); view.classList.remove("found"); $("pred-list").innerHTML = EMPTY; }
+    if (state !== "live") {
+      setRing(0); setHold(0);
+      view.classList.remove("found", "cooldown");
+      $("pred-list").innerHTML = EMPTY;
+    }
   });
 
   /* ---------- Mỗi lần dự đoán: vẽ 3 lớp cao nhất + vòng độ tin cậy ---------- */
@@ -117,6 +121,12 @@ export function initScan() {
   ai.addEventListener("hint", e => {
     if (!ai.locked) $("status").textContent = e.detail.text;
     setHold(e.detail.progress);
+  });
+
+  ai.addEventListener("cooldown", e => {
+    const active = e.detail.state === "active";
+    view.classList.toggle("cooldown", active);
+    $("status").textContent = active ? "Hiệu ứng đang chạy · chờ quét tiếp" : "Đang tìm tờ tiền";
   });
 
   /* ---------- CHỐT 1 mệnh giá: số đếm nhảy, chuông, đọc to, sóng nước ---------- */

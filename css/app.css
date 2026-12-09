@@ -376,8 +376,31 @@ body.scanning .scan-glow { opacity: .55; }
 #dlg-done .mode { font-size: 14px; font-weight: 700; color: var(--c1); }
 #done-main { font-size: clamp(64px, 12vw, 96px); line-height: 1; font-weight: 900; letter-spacing: -.06em; margin: 6px 0 2px; }
 #done-unit { color: var(--ink-2); margin-bottom: 14px; }
+#done-win-theme { margin: 0 0 8px; font-size: 12px; font-weight: 900; letter-spacing: .12em; color: transparent; background: var(--victory-chroma); background-clip: text; -webkit-background-clip: text; }
 #done-title { font-size: 20px; font-weight: 800; margin-bottom: 4px; }
 #done-best { font-size: 14px; color: var(--ink-2); min-height: 1.4em; margin-bottom: 20px; }
+html.quest-victory #quest .q-cam,
+html.quest-victory #quest .q-stats,
+html.quest-victory #quest .q-board-wrap {
+  background-image: linear-gradient(135deg, rgba(255,255,255,.8), rgba(255,255,255,.68)), var(--victory-chroma);
+}
+html.quest-victory #quest .q-cam .view:not(.live) {
+  background: linear-gradient(135deg, rgba(11,18,34,.24), rgba(11,18,34,.5)), var(--victory-chroma);
+}
+#dlg-done.victory > .sheet-card { position: relative; isolation: isolate; }
+#dlg-done.victory > .sheet-card {
+  background-image: linear-gradient(135deg, rgba(255,255,255,.8), rgba(255,255,255,.66)), var(--victory-chroma);
+}
+#dlg-done.victory > .sheet-card::before {
+  content: ""; position: absolute; inset: -2px; z-index: 3; padding: 3px; border-radius: inherit; pointer-events: none;
+  background: var(--victory-chroma);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor; mask-composite: exclude;
+}
+#dlg-done.victory .dlg-actions .btn:first-child {
+  color: var(--ink); background: var(--victory-chroma); background-size: 180% 180%;
+  box-shadow: 0 10px 28px -12px rgba(100, 70, 180, .55);
+}
 .dlg-actions { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; }
 
 /* =========================================================

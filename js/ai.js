@@ -12,6 +12,7 @@
      "predict" : mỗi lần dự đoán (~9 lần/giây)            detail: { preds, top }
      "hint"    : gợi ý cho người dùng ("Giữ yên…")         detail: { text, progress }
      "lock"    : đã chốt 1 mệnh giá                        detail: { note, p, simulated }
+     "cooldown": hiệu ứng đang chạy / sẵn sàng quét tiếp   detail: { state, durationMs }
      "release" : tờ tiền đã rời khỏi khung
    Ngoài ra còn phát "monee:note" trên document mỗi khi chốt.
    ========================================================= */
@@ -128,6 +129,8 @@ export class MoneeAI extends EventTarget {
     this.facing = "environment";      // camera sau
     this.session = 0;                  // tăng mỗi lần bật/tắt → bỏ qua kết quả của lần cũ
     this.running = false;
+    this.cooldownUntil = 0;
+    this.cooldownTimer = null;
     this.webcam = null; this.model = null; this.timer = null;
     this.url = ""; this.mount = null;
     this.resetLock();
@@ -209,6 +212,11 @@ export class MoneeAI extends EventTarget {
     const top = preds[0];
     this.emit("predict", { preds, top });
 
+    if (this.cooldownUntil) {
+      if (performance.now() < this.cooldownUntil) return;
+      this.endCooldown();
+    }
+
     // Đủ chắc chắn và là tiền → đếm số lần liên tiếp
     if (top.info.kind === "note" && top.p >= this.threshold) {
       this.lastSeen = performance.now();
@@ -235,15 +243,36 @@ export class MoneeAI extends EventTarget {
   }
 
   lock(note, p, simulated = false) {
+    if (this.cooldownUntil) {
+      if (performance.now() < this.cooldownUntil) return false;
+      this.endCooldown();
+    }
     this.locked = note;
+    this.candidate = null;
+    this.streak = 0;
     this.emit("lock", { note, p, simulated });
     document.dispatchEvent(new CustomEvent("monee:note", { detail: { note, p, simulated } }));
+    this.cooldownUntil = performance.now() + CONFIG.SCAN_COOLDOWN_MS;
+    this.emit("cooldown", { state: "active", durationMs: CONFIG.SCAN_COOLDOWN_MS });
+    this.cooldownTimer = setTimeout(() => this.endCooldown(), CONFIG.SCAN_COOLDOWN_MS);
+    return true;
+  }
+
+  endCooldown() {
+    if (!this.cooldownUntil) return;
+    this.cooldownUntil = 0;
+    clearTimeout(this.cooldownTimer);
+    this.cooldownTimer = null;
+    this.emit("cooldown", { state: "ready" });
   }
 
   stop(reason = "user", silent = false) {
     this.session++;
     this.running = false;
     clearTimeout(this.timer);
+    clearTimeout(this.cooldownTimer);
+    this.cooldownTimer = null;
+    this.cooldownUntil = 0;
     if (this.webcam) {
       try { this.webcam.stop(); } catch (e) {}
       if (this.webcam.webcam) this.webcam.webcam.remove();
@@ -266,7 +295,8 @@ export class MoneeAI extends EventTarget {
   simulate(v, cur = "VND") {
     const n = NOTE_BY_KEY.get(`${String(cur).toUpperCase()}:${v}`);
     if (!n) return console.warn("Mệnh giá không hợp lệ:", v, cur);
+    if (this.cooldownUntil && performance.now() < this.cooldownUntil) return false;
     this.locked = null;
-    this.lock(n, 1, true);
+    return this.lock(n, 1, true);
   }
 }

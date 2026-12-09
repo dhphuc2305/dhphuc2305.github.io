@@ -9,7 +9,7 @@
      "play"   → đang chơi, nghe sự kiện "lock" từ ai.js
      "done"   → hiện kết quả
    ========================================================= */
-import { NOTES, fmt, money, spoken, getTheme, rippleFrom, rosette, reduceMotion } from "./theme.js";
+import { NOTES, fmt, money, spoken, getTheme, rippleFrom, rippleChroma, rosette, reduceMotion } from "./theme.js";
 import { CONFIG } from "./config.js";
 import { MoneeAI, preloadLibs } from "./ai.js";
 import { confetti } from "./fx.js";
@@ -131,6 +131,7 @@ async function begin() {
 }
 
 function countdown() {
+  clearVictoryTheme();
   setPhase("count");
   state.open.clear(); renderBoard(); updateStats(true);
   const el = $("count-num");
@@ -169,13 +170,14 @@ function tick() {
   }
 }
 
-function finish(complete) {
+async function finish(complete) {
   if (state.phase !== "play") return;
   setPhase("done");
   clearInterval(state.timer);
   state.end = Date.now();
   const ms = Math.min(state.end - state.start, state.mode === "blitz" ? BLITZ_MS : Infinity);
   const n = state.open.size;
+  const won = n === NOTES.length;
 
   // Kỷ lục: Sưu tầm → thời gian ngắn nhất; 60 giây → nhiều ô nhất (bằng nhau thì nhanh hơn)
   const key = "monee_best_" + state.mode;
@@ -191,6 +193,21 @@ function finish(complete) {
   $("done-title").textContent = rank(state.mode, ms, n);
   $("done-best").textContent = isBest ? "Kỷ lục mới trên máy này!" : best ? `Kỷ lục: ${fmtBest(state.mode, best)}` : "";
   updateStats();
+
+  if (won && !reduced) {
+    try {
+      await rippleChroma(NOTES.map(note => note.c2), innerWidth / 2, innerHeight / 2, () => {
+        if (state.phase === "done") setVictoryTheme(true);
+      });
+    } catch (err) {
+      console.error("Không thể chạy sóng nước chiến thắng:", err);
+    }
+    if (state.phase !== "done") return;
+    if (!document.documentElement.classList.contains("quest-victory")) setVictoryTheme(true);
+  } else {
+    setVictoryTheme(won);
+  }
+
   openSheet($("dlg-done"));
   if (n) confetti(NOTES.filter(x => state.open.has(x.v)).map(x => x.c2).concat("#ffffff"));
   [0, 2, 4, 7].forEach((k, j) => tone(SCALE[k], j * .11, .6, .06));
@@ -211,9 +228,35 @@ function rank(mode, ms, n) {
 }
 
 function backToReady() {
+  clearVictoryTheme();
   clearInterval(state.timer);
   setPhase("ready");
   state.open.clear(); renderBoard(); updateStats(true);
+  const cooling = ai.cooldownUntil > performance.now();
+  view.classList.toggle("cooldown", cooling);
+  $("q-status").textContent = cooling ? "Hiệu ứng mở khóa · chờ quét tiếp"
+    : ai.running ? "Đang tìm tờ tiền" : "Camera đang tắt";
+}
+
+function setVictoryTheme(active) {
+  const root = document.documentElement;
+  const dialog = $("dlg-done");
+  root.classList.toggle("quest-victory", active);
+  dialog.classList.toggle("victory", active);
+  $("done-win-theme").hidden = !active;
+  if (!active) {
+    root.style.removeProperty("--victory-chroma");
+    return;
+  }
+
+  const colors = NOTES.map(note => note.c2);
+  const stops = colors.map((color, i) => `${color} ${(i / colors.length * 100).toFixed(2)}%`);
+  stops.push(`${colors[0]} 100%`);
+  root.style.setProperty("--victory-chroma", `conic-gradient(from 0deg, ${stops.join(", ")})`);
+}
+
+function clearVictoryTheme() {
+  setVictoryTheme(false);
 }
 
 /* =========================================================
@@ -272,6 +315,14 @@ export function initQuest({ getScanAI } = {}) {
     if (note.cur !== "VND") { toast(`${spoken(note)} không có trong bảng. Quest chỉ tính tiền Việt.`); return; }
     unlock(note);
   });
+  ai.addEventListener("cooldown", e => {
+    const active = e.detail.state === "active";
+    view.classList.toggle("cooldown", active);
+    $("q-status").textContent = active ? "Hiệu ứng mở khóa · chờ quét tiếp"
+      : state.phase === "play" ? "Đang tìm tờ tiền"
+      : state.phase === "done" ? "Ván đã kết thúc"
+      : ai.running ? "Camera đang bật" : "Camera đang tắt";
+  });
   ai.addEventListener("status", e => {
     const { state: st, text } = e.detail;
     syncCam(st, text);
@@ -317,6 +368,7 @@ export function initQuest({ getScanAI } = {}) {
 function syncCam(st, text) {
   const live = st === "live";
   view.classList.toggle("live", live);
+  view.classList.remove("cooldown");
   view.classList.toggle("loading", st === "loading");
   $("q-scanner").classList.toggle("live", live);
   $("q-idle").hidden = live;

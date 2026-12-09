@@ -21,6 +21,25 @@
   position: absolute; border-radius: 50%;
   will-change: transform;
 }
+html.quest-victory .liquid-bg::after {
+  content: ""; position: absolute; inset: -45vmax; z-index: 1; pointer-events: none;
+  background: var(--victory-chroma); opacity: .3; mix-blend-mode: screen;
+  animation: victory-chroma-spin 24s linear infinite;
+}
+@keyframes victory-chroma-spin { to { transform: rotate(1turn); } }
+html.quest-victory body {
+  --c1: #7251CF;
+  --c2: #D4579C;
+  --c3: #F7F1FB;
+  --holo: var(--victory-chroma);
+  background-color: var(--c3);
+  background-image: linear-gradient(135deg, rgba(255,255,255,.52), rgba(255,255,255,.28)), var(--victory-chroma);
+  background-attachment: fixed;
+  background-size: cover;
+  background-repeat: no-repeat;
+}
+html.quest-victory .liquid-bg { background: transparent; }
+html.quest-victory .liquid-bg i { z-index: 2; }
 .liquid-bg i:nth-child(1) {
   width: 78vmax; height: 78vmax; left: -24vmax; top: -30vmax; opacity: .6;
   background: radial-gradient(closest-side, var(--c2), color-mix(in srgb, var(--c2) 30%, transparent) 55%, transparent);

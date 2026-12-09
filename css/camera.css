@@ -34,6 +34,8 @@
 .reticle span:nth-child(3) { left: 0; bottom: 0; border-right: 0; border-top: 0; border-bottom-left-radius: 16px; }
 .reticle span:nth-child(4) { right: 0; bottom: 0; border-left: 0; border-top: 0; border-bottom-right-radius: 16px; }
 .view.found .reticle span { border-color: var(--c2); }
+.view.cooldown .reticle span { border-color: #ffd166; }
+.view.cooldown .chip-status .dot { background: #ffd166; box-shadow: 0 0 0 4px rgba(255,209,102,.25); }
 /* Tia quét: chạy bằng transform (không đổi "top") để trình duyệt không phải tính lại bố cục mỗi khung hình */
 .sweep { position: absolute; left: 3%; right: 3%; top: 0; bottom: 0; animation: sweep 2.2s var(--ease-inout) infinite alternate; will-change: transform; }
 .sweep::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 2px; border-radius: 2px; background: linear-gradient(90deg, transparent, #fff, transparent); box-shadow: 0 0 18px 4px rgba(255,255,255,.45); }
