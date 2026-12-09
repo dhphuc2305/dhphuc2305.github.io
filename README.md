@@ -5,7 +5,7 @@ Monee là web app có AI nhận diện **9 mệnh giá tiền Việt Nam** (1.00
 Dành cho người cần kiểm tiền nhanh, du khách mới làm quen với tiền Việt, và người nhìn kém (có chế độ đọc to tiếng Việt).
 
 - **Website:** [https://dhphuc2305.github.io/](https://dhphuc2305.github.io/)
-- **Repository:** https://github.com/dhphuc2305/monee
+- **Repository:** [https://github.com/dhphuc2305/dhphuc2305.github.io](https://github.com/dhphuc2305/dhphuc2305.github.io)
 - **Bảng tự thử (Google Sheets):** *dán link vào đây*
 
 Đồ án 2, môn Nhập môn Công nghệ Thông tin (CSC00004), Khoa CNTT, Trường ĐH Khoa học Tự nhiên, ĐHQG-HCM.
