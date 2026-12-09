@@ -1,0 +1,116 @@
+/* =========================================================
+   glass.css — Liquid Glass (lấy cảm hứng từ giao diện iPhone iOS 26)
+   Một mặt kính "lỏng" gồm 4 lớp:
+     1. Nền gần như trong suốt (chỉ phủ trắng rất mỏng)
+     2. backdrop-filter: làm mờ + tăng độ rực của thứ phía sau
+     3. Viền bắt sáng (specular): mép trên-trái sáng, mép dưới-phải mờ hơn → trông như kính cong
+     4. Đốm sáng chạy theo con trỏ (::after)
+   Thanh menu/tab bar (.glass-clear) còn bẻ cong hình phía sau bằng bộ lọc SVG (chỉ Chrome/Edge).
+   ========================================================= */
+
+/* ---------- Nền chất lỏng: các khối màu trôi chậm phía sau kính ---------- */
+.liquid-bg {
+  position: fixed; inset: 0; z-index: -3; overflow: hidden; pointer-events: none;
+  background: var(--c3);
+}
+.liquid-bg i {
+  position: absolute; border-radius: 50%; filter: blur(64px);
+  will-change: transform;
+}
+.liquid-bg i:nth-child(1) {
+  width: 62vmax; height: 62vmax; left: -16vmax; top: -22vmax; opacity: .7;
+  background: radial-gradient(circle, var(--c2), transparent 66%);
+  animation: drift-a 24s ease-in-out infinite alternate;
+}
+.liquid-bg i:nth-child(2) {
+  width: 46vmax; height: 46vmax; right: -14vmax; top: 18vh; opacity: .42;
+  background: radial-gradient(circle, #b79cff, transparent 62%);
+  animation: drift-b 30s ease-in-out infinite alternate;
+}
+.liquid-bg i:nth-child(3) {
+  width: 54vmax; height: 54vmax; left: 16vw; bottom: -30vmax; opacity: .32;
+  background: radial-gradient(circle, var(--c1), transparent 60%);
+  animation: drift-a 36s ease-in-out infinite alternate-reverse;
+}
+@keyframes drift-a { to { transform: translate(8vmax, 6vmax) scale(1.1); } }
+@keyframes drift-b { to { transform: translate(-6vmax, -8vmax) scale(.9); } }
+
+/* Hoa văn guilloché phủ mờ trên nền */
+.guil { color: var(--c1); opacity: .12; pointer-events: none; transition: color .9s; }
+.guil-bg { position: fixed; z-index: -2; width: min(980px, 130vw); right: -22vw; top: 2vh; }
+
+/* ---------- Biến dùng chung cho mọi mặt kính ---------- */
+:root {
+  /* Viền bắt sáng: nhiều lớp bóng "inset" (đổ vào trong) chồng lên nhau */
+  --g-rim:
+    inset 1.5px 1.5px 0 -0.5px rgba(255, 255, 255, .95),
+    inset -1px -1px 0 -0.5px rgba(255, 255, 255, .5),
+    inset 0 0 0 .5px rgba(255, 255, 255, .4),
+    inset 0 10px 22px -16px rgba(255, 255, 255, .85),
+    inset 0 -16px 26px -22px color-mix(in srgb, var(--c1) 45%, transparent);
+  /* Bóng đổ ra ngoài, nhuốm màu theme */
+  --g-drop:
+    0 1px 1px rgba(22, 33, 58, .05),
+    0 24px 48px -28px color-mix(in srgb, var(--c1) 55%, rgba(22, 33, 58, .4));
+}
+
+/* ---------- 3 độ dày kính ----------
+   .glass-clear  : trong nhất (menu, tab bar) — nhìn xuyên rõ, có hiệu ứng bẻ cong
+   .glass        : kính vừa (thẻ, bảng)
+   .glass-strong : kính dày hơn một chút cho khối có nhiều chữ, để chữ vẫn dễ đọc */
+.glass, .glass-strong, .glass-clear {
+  border: 0;
+  background: var(--g-bg);
+  -webkit-backdrop-filter: var(--g-filter);
+          backdrop-filter: var(--g-filter);
+  box-shadow: var(--g-rim), var(--g-drop);
+}
+/* :where() có độ ưu tiên = 0 → không đè lên position: fixed/sticky của tab bar, header, hộp thoại */
+:where(.glass, .glass-strong, .glass-clear):not(dialog) { position: relative; }
+
+.glass {
+  --g-bg: linear-gradient(140deg, rgba(255,255,255,.32), rgba(255,255,255,.08) 45%, rgba(255,255,255,.18));
+  --g-filter: blur(14px) saturate(1.9) brightness(1.04);
+  border-radius: var(--r-lg);
+}
+.glass-strong {
+  --g-bg: linear-gradient(140deg, rgba(255,255,255,.52), rgba(255,255,255,.26) 45%, rgba(255,255,255,.38));
+  --g-filter: blur(22px) saturate(2) brightness(1.05);
+}
+.glass-clear {
+  --g-bg: linear-gradient(140deg, rgba(255,255,255,.26), rgba(255,255,255,.05) 50%, rgba(255,255,255,.14));
+  --g-filter: blur(5px) saturate(2.1) brightness(1.08);
+}
+/* Chrome/Edge: thêm bộ lọc SVG #lg-lens để bẻ cong hình phía sau như thấu kính (nav.js gắn class "lens") */
+html.lens .glass-clear { --g-filter: url(#lg-lens) blur(2.5px) saturate(2.1) brightness(1.08); }
+
+/* Đốm sáng trên mặt kính, chạy theo con trỏ (fx.js cập nhật --mx, --my) */
+.glass::after, .glass-strong::after, .glass-clear::after {
+  content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+  background:
+    radial-gradient(360px circle at var(--mx, 18%) var(--my, -20%), rgba(255, 255, 255, .55), transparent 46%),
+    linear-gradient(180deg, rgba(255, 255, 255, .18), transparent 38%);
+  mix-blend-mode: soft-light;
+}
+
+/* ---------- Viền hologram (khối quan trọng) ---------- */
+.holo-rim::before {
+  content: ""; position: absolute; inset: -1.5px; border-radius: inherit; padding: 1.5px; z-index: 1;
+  background: var(--holo); opacity: .85; pointer-events: none;
+  /* mask: chỉ giữ lại phần viền, khoét rỗng phần giữa */
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor; mask-composite: exclude;
+}
+.holo-rim.live::before { animation: holo-spin 6s linear infinite; }
+@keyframes holo-spin { to { filter: hue-rotate(360deg); } }
+
+/* Lớp ánh hologram phủ lên bề mặt (dùng mix-blend) */
+.holo-sheen::after {
+  content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+  background: var(--holo); mix-blend-mode: soft-light; opacity: .5;
+}
+
+/* Máy không hỗ trợ backdrop-filter: kính dày hơn để chữ vẫn đọc được */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .glass, .glass-strong, .glass-clear { --g-bg: rgba(255, 255, 255, .85); }
+}
