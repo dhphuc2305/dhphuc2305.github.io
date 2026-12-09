@@ -34,7 +34,7 @@
     <div class="note" aria-hidden="true"><small>Không có thật</small><b>404đ</b></div>
     <h1>Không có tờ 404 đồng</h1>
     <p>Trang bạn tìm không tồn tại, có thể link bị gõ sai hoặc trang đã đổi tên.</p>
-    <a id="home" href="/">Về trang chủ</a><a id="scan" href="/scan.html">Quét tiền</a>
+    <a id="home" href="/">Về trang chủ</a><a id="scan" href="/#/scan">Quét tiền</a>
   </main>
 <script>
   // Lấy màu theme và thư mục gốc của web đã lưu từ các trang trước (nav.js ghi lại)
@@ -44,7 +44,7 @@
       if (t && t.c1) { var r = document.documentElement.style; r.setProperty("--c1", t.c1); r.setProperty("--c2", t.c2); r.setProperty("--c3", t.c3); }
       var base = localStorage.getItem("monee_base") || "/";
       document.getElementById("home").href = base;
-      document.getElementById("scan").href = base + "scan.html";
+      document.getElementById("scan").href = base + "#/scan";
     } catch (e) {}
   })();
 </script>

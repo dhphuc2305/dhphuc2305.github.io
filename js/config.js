@@ -6,7 +6,9 @@
 export const CONFIG = {
   // Link model Teachable Machine (Export Model → Tensorflow.js → Upload my model).
   // Nhớ giữ dấu "/" ở cuối. Để trống thì trang Quét sẽ hiện ô cho người dùng tự dán link.
-  MODEL_URL: "https://teachablemachine.withgoogle.com/models/_zftzpMnt/",
+  // Model mới (9 tờ tiền Việt + 6 tờ đô la Mỹ + Vật lạ) nằm ngay trong thư mục model/ của web.
+  // Model cũ (chỉ tiền Việt): "https://teachablemachine.withgoogle.com/models/_zftzpMnt/"
+  MODEL_URL: "./model/",
 
   // Link repo GitHub công khai của nhóm
   REPO_URL: "https://github.com/dhphuc2305/monee",
@@ -64,7 +66,7 @@ export const FIX_NOTE = "";
 
 /* Nhóm đã dùng AI vào việc gì (hiện ở trang Nhóm). Sửa cho đúng với thực tế của nhóm. */
 export const AI_USAGE = [
-  { tool: "Teachable Machine", what: "Huấn luyện model nhận diện 9 mệnh giá từ ảnh tiền nhóm tự chụp." },
+  { tool: "Teachable Machine", what: "Huấn luyện model nhận diện 9 mệnh giá tiền Việt và 6 mệnh giá đô la Mỹ từ ảnh nhóm tự chụp và bộ ảnh tải về." },
   { tool: "Claude (trợ lý AI)", what: "Gợi ý thiết kế, viết code giao diện, hiệu ứng sóng nước và mini game; nhóm đọc hiểu, chỉnh sửa và thử trên điện thoại." },
   { tool: "Nhóm tự làm", what: "Chụp ảnh dữ liệu, soạn và chạy bộ thử, ghi kết quả vào Google Sheets, phân tích lỗi, làm poster." }
 ];

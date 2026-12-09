@@ -4,7 +4,20 @@
    ========================================================= */
 import { waterRipple } from "./water.js";
 
-/* c1 = màu đậm, c2 = màu sáng, c3 = nền nhạt — lấy theo tông màu thật của từng tờ tiền */
+/* ---------------------------------------------------------
+   CÁC LOẠI TIỀN Monee hiểu được.
+   unit: đọc to sau mệnh giá ("Một trăm" + " đô la Mỹ")
+   sym/pre: ký hiệu hiển thị và đặt trước hay sau con số ("$100", "500.000đ")
+   --------------------------------------------------------- */
+export const CURRENCIES = {
+  VND: { code: "VND", name: "Tiền Việt Nam", unit: "đồng",        sym: "đ", pre: false },
+  USD: { code: "USD", name: "Đô la Mỹ",      unit: "đô la Mỹ",    sym: "$", pre: true  },
+  EUR: { code: "EUR", name: "Euro",          unit: "euro",        sym: "€", pre: true  },
+  CNY: { code: "CNY", name: "Nhân dân tệ",   unit: "nhân dân tệ", sym: "¥", pre: true  }
+};
+
+/* 9 tờ tiền Việt (dùng cho trang chủ, Quest).
+   c1 = màu đậm, c2 = màu sáng, c3 = nền nhạt — lấy theo tông màu thật của từng tờ tiền */
 export const NOTES = [
   { v: 1000,   words: "Một nghìn",      mat: "Giấy cotton", c1: "#5B3A63", c2: "#A0709B", c3: "#F4ECF3" },
   { v: 2000,   words: "Hai nghìn",      mat: "Giấy cotton", c1: "#6B4B2E", c2: "#B98B5C", c3: "#F6EFE6" },
@@ -15,12 +28,55 @@ export const NOTES = [
   { v: 100000, words: "Một trăm nghìn", mat: "Polymer",     c1: "#1D5C36", c2: "#43A868", c3: "#E8F5ED" },
   { v: 200000, words: "Hai trăm nghìn", mat: "Polymer",     c1: "#7F2A1C", c2: "#E0674A", c3: "#FCEDE8" },
   { v: 500000, words: "Năm trăm nghìn", mat: "Polymer",     c1: "#0F5466", c2: "#2BB0CF", c3: "#E4F5F9" }
-];
-export const DEFAULT_THEME = { v: 0, words: "Mặc định", c1: "#1B2A44", c2: "#7C8DB0", c3: "#F3F5F8" };
-export const NOTE_BY_V = new Map(NOTES.map(n => [n.v, n]));
+].map(n => ({ ...n, cur: "VND", key: "VND:" + n.v }));
+
+/* Ngoại tệ: mệnh giá đang lưu hành, màu lấy theo tông chủ đạo của từng tờ */
+const W = { 1: "Một", 2: "Hai", 5: "Năm", 10: "Mười", 20: "Hai mươi", 50: "Năm mươi", 100: "Một trăm", 200: "Hai trăm", 500: "Năm trăm" };
+const FX = {
+  USD: [
+    [1,   "#3E5B3A", "#7FA36F"], [2,   "#2F5A46", "#6FA88A"], [5,   "#5A3F6B", "#9C7FB5"],
+    [10,  "#7A4A1C", "#D2914A"], [20,  "#4E5A2C", "#9AAE5C"], [50,  "#6A2E4A", "#C06A8E"],
+    [100, "#1F5560", "#4FA3B3"]
+  ],
+  EUR: [
+    [5,   "#4A5260", "#9AA3B2"], [10,  "#8A2A2A", "#E06A5E"], [20,  "#1F4A86", "#5C8FDB"],
+    [50,  "#8A4A12", "#E8954A"], [100, "#2A6B3A", "#5FB873"], [200, "#7A5A14", "#D9B24A"],
+    [500, "#4A2E7A", "#9A7AD6"]
+  ],
+  CNY: [
+    [1,   "#4A5A2A", "#94AE5C"], [5,   "#5A2E6B", "#A872BD"], [10,  "#1F3F7A", "#5A84CF"],
+    [20,  "#6B4022", "#C08452"], [50,  "#1F5A4A", "#4FAE91"], [100, "#8A1F2A", "#E05A62"]
+  ]
+};
+const FOREIGN = Object.entries(FX).flatMap(([cur, list]) => list.map(([v, c1, c2]) => ({
+  cur, v, key: `${cur}:${v}`, words: W[v], mat: CURRENCIES[cur].name, c1, c2,
+  c3: mix(c2, "#FFFFFF", 0.88)
+})));
+/* Mọi tờ Monee nhận ra được (tiền Việt + ngoại tệ) */
+export const ALL_NOTES = [...NOTES, ...FOREIGN];
+
+export const DEFAULT_THEME = { v: 0, key: "", cur: "", words: "Mặc định", c1: "#1B2A44", c2: "#7C8DB0", c3: "#F3F5F8" };
+export const NOTE_BY_V = new Map(NOTES.map(n => [n.v, n]));               // chỉ tiền Việt
+export const NOTE_BY_KEY = new Map(ALL_NOTES.map(n => [n.key, n]));       // "USD:100" → tờ 100 đô
+export const findNote = (cur, v) => NOTE_BY_KEY.get(`${cur}:${v}`) || null;
 
 /* 500000 → "500.000" */
 export const fmt = v => v.toLocaleString("vi-VN");
+/* Số kèm ký hiệu: "500.000đ", "$100", "€50", "¥20" */
+export function money(note) {
+  const c = CURRENCIES[note.cur] || CURRENCIES.VND;
+  return c.pre ? c.sym + fmt(note.v) : fmt(note.v) + c.sym;
+}
+/* Câu đọc to / mô tả: "Năm trăm nghìn đồng", "Một trăm đô la Mỹ" */
+export function spoken(note) {
+  return `${note.words} ${(CURRENCIES[note.cur] || CURRENCIES.VND).unit}`;
+}
+
+function mix(a, b, t) {
+  const p = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+  const x = p(a), y = p(b);
+  return "#" + x.map((v, i) => Math.round(v + (y[i] - v) * t).toString(16).padStart(2, "0")).join("");
+}
 
 export const reduceMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 
@@ -30,7 +86,8 @@ const KEY = "monee_theme";
 export function getTheme() {
   try {
     const t = JSON.parse(localStorage.getItem(KEY));
-    return (t && NOTE_BY_V.get(t.v)) || DEFAULT_THEME;
+    // Bản cũ chỉ lưu v (tiền Việt); bản mới lưu key ("USD:100")
+    return (t && (NOTE_BY_KEY.get(t.key) || (!t.key && NOTE_BY_V.get(t.v)))) || DEFAULT_THEME;
   } catch (e) { return DEFAULT_THEME; }
 }
 
@@ -45,7 +102,7 @@ export function applyTheme(note, { instant = false } = {}) {
   if (meta) meta.content = note.c3;
   if (instant) { void root.offsetWidth; requestAnimationFrame(() => root.classList.remove("no-color-trans")); }
   // Lưu cả mã màu để script nhỏ trong <head> của trang sau tô màu ngay, không chớp trắng
-  try { localStorage.setItem(KEY, JSON.stringify({ v: note.v, c1: note.c1, c2: note.c2, c3: note.c3 })); } catch (e) {}
+  try { localStorage.setItem(KEY, JSON.stringify({ v: note.v, key: note.key, c1: note.c1, c2: note.c2, c3: note.c3 })); } catch (e) {}
   document.dispatchEvent(new CustomEvent("monee:theme", { detail: note }));
 }
 

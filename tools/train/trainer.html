@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="vi"><head><meta charset="utf-8"><title>Monee trainer</title>
+<style>body{font:15px system-ui;margin:24px;max-width:900px} pre{background:#f3f5f8;padding:12px;border-radius:10px;white-space:pre-wrap}</style>
+</head><body>
+<h1>Monee — train model (tfjs 1.7.4 + teachablemachine-image 0.8.5)</h1>
+<pre id="log">Đang tải thư viện…</pre>
+<script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@1.7.4/dist/tf.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@teachablemachine/image@0.8.5/dist/teachablemachine-image.min.js"></script>
+<script>
+/* Dùng ĐÚNG thư viện Monee dùng để chạy → model train ra tương thích 100% */
+const logEl = document.getElementById("log");
+const log = s => { logEl.textContent += "\n" + s; console.log(s); };
+const S = window.S = { status: "idle" };
+
+// Xáo trộn có hạt giống cố định → lần chạy nào cũng chia tập train/test giống nhau
+function rng(seed) { return () => (seed = (seed * 16807) % 2147483647) / 2147483647; }
+function shuffle(a, r) { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+function loadImg(src) { return new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = src; }); }
+// Cắt giữa thành hình vuông rồi đưa về 224×224 — giống Teachable Machine làm với mỗi ảnh mẫu
+function crop224(img) {
+  const c = document.createElement("canvas"); c.width = c.height = 224;
+  const s = Math.min(img.width, img.height), x = (img.width - s) / 2, y = (img.height - s) / 2;
+  c.getContext("2d").drawImage(img, x, y, s, s, 0, 0, 224, 224);
+  return c;
+}
+
+window.run = async function ({ epochs = 60, lr = 0.001, batch = 16, units = 100, testFrac = 0.15 } = {}) {
+  try {
+    S.status = "list";
+    const list = await (await fetch("/list")).json();
+    // Thứ tự lớp: tiền Việt tăng dần, rồi tiền đô tăng dần, cuối cùng Vật lạ
+    const vn = ["1k","2k","5k","10k","20k","50k","100k","200k","500k"].filter(c => list[c]);
+    const us = Object.keys(list).filter(c => c.startsWith("USD_")).sort((a, b) => +a.slice(4) - +b.slice(4));
+    const labels = [...vn, ...us, ...(list["Vat_la"] ? ["Vat_la"] : [])];
+    const r = rng(42);
+    const split = labels.map(c => { const a = shuffle(list[c].slice(), r); const n = Math.max(2, Math.round(a.length * testFrac)); return { c, test: a.slice(0, n), train: a.slice(n) }; });
+    log("Lớp: " + labels.join(", "));
+    split.forEach(s => log(`  ${s.c.padEnd(8)} train ${s.train.length}  test ${s.test.length}`));
+
+    S.status = "base";
+    const model = await tmImage.createTeachable(
+      { tfjsVersion: tf.version.tfjs, tmVersion: "2.4.19", packageVersion: tmImage.version, packageName: "@teachablemachine/image", modelName: "monee-vnd-usd" },
+      { version: 2, alpha: 0.35 });
+    model.setLabels(labels);
+    window.model = model;
+    log("Backend: " + tf.getBackend() + " · đã tải MobileNet gốc");
+
+    S.status = "examples";
+    const t0 = performance.now(); let done = 0, total = split.reduce((a, s) => a + s.train.length, 0);
+    for (let ci = 0; ci < split.length; ci++) {
+      for (const src of split[ci].train) {
+        const img = await loadImg(src);
+        await model.addExample(ci, crop224(img));
+        if (++done % 100 === 0) { S.progress = `${done}/${total}`; log(`  đã nạp ${done}/${total} ảnh`); }
+      }
+    }
+    log(`Nạp xong ${total} ảnh trong ${((performance.now() - t0) / 1000).toFixed(0)} giây`);
+
+    S.status = "train";
+    const t1 = performance.now(); const hist = [];
+    await model.train({ denseUnits: units, epochs, learningRate: lr, batchSize: batch }, {
+      onEpochEnd: (ep, l) => { hist.push(l); S.progress = `epoch ${ep + 1}/${epochs}`; if ((ep + 1) % 10 === 0) log(`  epoch ${ep + 1}: acc ${(l.acc ?? l.accuracy ?? 0).toFixed(3)}  val_acc ${(l.val_acc ?? l.val_accuracy ?? 0).toFixed(3)}  loss ${l.loss.toFixed(3)}`); }
+    });
+    log(`Train xong trong ${((performance.now() - t1) / 1000).toFixed(0)} giây`);
+
+    // Đánh giá trên ảnh CHƯA từng thấy (tập test)
+    S.status = "eval";
+    const conf = {}; let ok = 0, n = 0; const per = {};
+    for (const s of split) {
+      per[s.c] = { ok: 0, n: 0 };
+      for (const src of s.test) {
+        const p = (await model.predict(crop224(await loadImg(src)))).sort((a, b) => b.probability - a.probability)[0];
+        const hit = p.className === s.c; ok += hit; n++; per[s.c].n++; per[s.c].ok += hit;
+        if (!hit) { const k = `${s.c} → ${p.className}`; conf[k] = (conf[k] || 0) + 1; }
+      }
+    }
+    log(`\nĐộ chính xác trên ${n} ảnh test: ${(100 * ok / n).toFixed(1)}%`);
+    Object.entries(per).forEach(([c, v]) => log(`  ${c.padEnd(8)} ${v.ok}/${v.n}`));
+    const confList = Object.entries(conf).sort((a, b) => b[1] - a[1]);
+    if (confList.length) log("Nhầm lẫn: " + confList.map(([k, v]) => `${k} (${v})`).join(", "));
+    S.report = { labels, accuracy: ok / n, n, per, confusions: Object.fromEntries(confList), epochs, lr, batch, units, last: hist[hist.length - 1], trainedAt: new Date().toISOString() };
+    S.status = "trained";
+    return S.report;
+  } catch (e) { S.status = "error"; S.error = String(e && e.stack || e); log("LỖI: " + S.error); throw e; }
+};
+
+/* Ghi model.json + weights.bin + metadata.json + report.json vào thư mục model của Monee */
+window.saveModel = async function () {
+  const post = (name, body) => fetch("/save?name=" + name, { method: "POST", body }).then(r => { if (!r.ok) throw new Error(name); });
+  await model.save(tf.io.withSaveHandler(async a => {
+    const json = { modelTopology: a.modelTopology, format: a.format, generatedBy: a.generatedBy, convertedBy: a.convertedBy,
+                   weightsManifest: [{ paths: ["weights.bin"], weights: a.weightSpecs }] };
+    await post("model.json", JSON.stringify(json));
+    await post("weights.bin", new Blob([a.weightData]));
+    return { modelArtifactsInfo: { dateSaved: new Date(), modelTopologyType: "JSON" } };
+  }));
+  const meta = Object.assign({}, model.getMetadata ? model.getMetadata() : {}, { labels: S.report.labels, imageSize: 224, modelName: "monee-vnd-usd", timeStamp: new Date().toISOString() });
+  await post("metadata.json", JSON.stringify(meta));
+  await post("report.json", JSON.stringify(S.report, null, 2));
+  log("Đã lưu model vào thư mục model/ của Monee");
+  return meta;
+};
+
+addEventListener("load", () => log("Sẵn sàng. tfjs " + (window.tf && tf.version.tfjs) + " · tmImage " + (window.tmImage && tmImage.version)));
+</script>
+</body></html>

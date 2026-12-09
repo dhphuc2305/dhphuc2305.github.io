@@ -1,6 +1,6 @@
 /* =========================================================
    ai.js — tải model Teachable Machine, bật camera, dự đoán, "chốt" mệnh giá
-   Trang Quét tiền và trang Quest đều dùng chung file này.
+   Phần Quét tiền và màn chơi Quest đều dùng chung file này.
 
    Cách dùng:
      const ai = new MoneeAI();
@@ -15,30 +15,76 @@
      "release" : tờ tiền đã rời khỏi khung
    Ngoài ra còn phát "monee:note" trên document mỗi khi chốt.
    ========================================================= */
-import { NOTE_BY_V } from "./theme.js";
+import { findNote, NOTE_BY_KEY } from "./theme.js";
 import { CONFIG } from "./config.js";
 
 /* ---------------------------------------------------------
-   Đọc tên lớp của Teachable Machine → mệnh giá
-   Nhận được: "1k", "500k", "500000", "500.000", "VND_500000", "Tờ 500 nghìn"
+   Đọc tên lớp của Teachable Machine → loại tiền + mệnh giá
+   Tiền Việt (không ghi mã tiền thì mặc định là tiền Việt):
+     "1k", "500k", "500000", "500.000", "VND_500000", "Tờ 500 nghìn"
+   Ngoại tệ (phải có mã tiền hoặc ký hiệu):
+     "USD_100", "USD 1", "$20", "100 dollar"
+     "EUR_50", "€5", "50 euro"
+     "CNY_100", "RMB 20", "¥10", "50 yuan", "100 te"
    Lớp vật lạ: "Vật lạ", "OTHER", "Nền", "Background", "Không phải tiền"
    --------------------------------------------------------- */
+// Từ khóa đứng riêng (không dính chữ cái khác), nhưng được dính số: "USD100", "EUR5" đều nhận
+const word = list => new RegExp(`(?<![A-Z])(${list})(?![A-Z])`);
+const CUR_RULES = [
+  ["USD", word("USD|DOLLARS?|DO ?LA|DOLA")],
+  ["EUR", word("EUR|EUROS?")],
+  ["CNY", word("CNY|RMB|YUAN|TE|NDT|NHAN ?DAN ?TE")],
+  ["VND", word("VND|DONG")]
+];
+const SYMBOLS = [["USD", "$"], ["EUR", "€"], ["CNY", "¥"]];
 export function parseClass(name) {
   const s = String(name || "")
     .normalize("NFD").replace(/[̀-ͯ]/g, "")   // bỏ dấu tiếng Việt
-    .replace(/đ/gi, "d").toUpperCase().trim();
+    .replace(/đ/gi, "d").toUpperCase().replace(/[_-]/g, " ").trim();
   if (!s) return { kind: "unknown" };
-  if (/\b(OTHER|VAT ?LA|VATLA|NEN|BACKGROUND|NONE|KHONG ?PHAI ?TIEN|NOTHING)\b/.test(s.replace(/_/g, " "))) {
+  if (/\b(OTHER|VAT ?LA|VATLA|NEN|BACKGROUND|NONE|KHONG ?PHAI ?TIEN|NOTHING)\b/.test(s)) {
     return { kind: "other" };
   }
+  const cur = (SYMBOLS.find(([, sym]) => s.includes(sym)) || CUR_RULES.find(([, re]) => re.test(s)) || ["VND"])[0];
   const m = s.match(/(\d[\d.,\s]*\d|\d)\s*(K|NGHIN|NGAN)?/);
   if (!m) return { kind: "unknown" };
   let v = Number(m[1].replace(/[.,\s]/g, ""));
-  if (m[2]) v *= 1000;
-  return NOTE_BY_V.has(v) ? { kind: "note", note: NOTE_BY_V.get(v) } : { kind: "unknown" };
+  if (m[2] && cur === "VND") v *= 1000;
+  const note = findNote(cur, v);
+  return note ? { kind: "note", note } : { kind: "unknown" };
 }
 
-/* Chờ thư viện (nạp bằng thẻ <script defer>) sẵn sàng */
+/* ---------------------------------------------------------
+   Tải thư viện AI KHI CẦN (lần đầu bấm Bật camera, hoặc rê chuột vào nút):
+   TensorFlow.js khá nặng (~1 MB) nên không tải lúc mở trang → trang mở nhanh hơn.
+   Đúng phiên bản model của nhóm: tfjs 1.7.4 + teachablemachine-image 0.8.5.
+   --------------------------------------------------------- */
+const LIBS = [
+  "https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@1.7.4/dist/tf.min.js",
+  "https://cdn.jsdelivr.net/npm/@teachablemachine/image@0.8.5/dist/teachablemachine-image.min.js"
+];
+let libsPromise = null;
+function addScript(src) {
+  return new Promise((resolve, reject) => {
+    const s = document.createElement("script");
+    s.src = src; s.crossOrigin = "anonymous";
+    s.onload = resolve;
+    s.onerror = () => { s.remove(); reject(Object.assign(new Error("LIB_LOAD"), { name: "LibTimeout" })); };
+    document.head.appendChild(s);
+  });
+}
+export function preloadLibs() {
+  if (window.tf && window.tmImage) return Promise.resolve();
+  if (!libsPromise) {
+    // teachablemachine cần tf có sẵn → tải lần lượt
+    libsPromise = addScript(LIBS[0]).then(() => addScript(LIBS[1]))
+      .catch(err => { libsPromise = null; throw err; });
+    libsPromise.catch(() => {});   // tải trước mà lỗi thì im lặng; lần bấm thật sẽ báo lỗi
+  }
+  return libsPromise;
+}
+
+/* Chờ thư viện sẵn sàng */
 function waitFor(test, ms = 15000) {
   return new Promise((resolve, reject) => {
     const t0 = performance.now();
@@ -105,6 +151,7 @@ export class MoneeAI extends EventTarget {
 
     try {
       this.emit("status", { state: "loading", text: "Đang tải thư viện AI…" });
+      await preloadLibs();
       await waitFor(() => window.tmImage && window.tf);
 
       this.emit("status", { state: "loading", text: "Đang tải model của nhóm…" });
@@ -211,9 +258,10 @@ export class MoneeAI extends EventTarget {
   }
 
   /* CHỈ ĐỂ THỬ GIAO DIỆN khi không có tiền thật. Không dùng khi chạy bộ thử. */
-  simulate(v) {
-    const n = NOTE_BY_V.get(v);
-    if (!n) return console.warn("Mệnh giá không hợp lệ:", v);
+  /* simulate(500000) = 500.000 đồng · simulate(100, "USD") · simulate(50, "EUR") · simulate(20, "CNY") */
+  simulate(v, cur = "VND") {
+    const n = NOTE_BY_KEY.get(`${String(cur).toUpperCase()}:${v}`);
+    if (!n) return console.warn("Mệnh giá không hợp lệ:", v, cur);
     this.locked = null;
     this.lock(n, 1, true);
   }

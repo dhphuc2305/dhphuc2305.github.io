@@ -6,7 +6,7 @@
 /* ---------- Khung scanner = cửa sổ polymer ---------- */
 .scanner { padding: 10px; border-radius: var(--r-xl); }
 .view {
-  position: relative; aspect-ratio: 4 / 3.4; border-radius: 30px; overflow: hidden; isolation: isolate;
+  position: relative; aspect-ratio: 4 / 3.4; border-radius: calc(var(--r-xl) - 8px); overflow: hidden; isolation: isolate;
   background: radial-gradient(120% 90% at 30% 10%, color-mix(in srgb, var(--c1) 85%, #0b1222), color-mix(in srgb, var(--c1) 45%, #070b16));
   transition: background .9s;
 }
@@ -22,6 +22,7 @@
 .idle .btn { position: relative; background: #fff; color: var(--ink); margin-top: 6px; }
 .view.loading .idle .btn { opacity: .5; pointer-events: none; }
 .view.loading .idle strong::after { content: ""; display: inline-block; width: 18px; height: 18px; margin-left: 10px; vertical-align: -2px; border: 3px solid rgba(255,255,255,.35); border-top-color: #fff; border-radius: 50%; animation: slow-spin .8s linear infinite; }
+.cam-video { animation: fade-in .5s var(--ease) both; }
 
 /* Khung ngắm 4 góc + tia quét */
 .reticle { position: absolute; inset: 13% 11% 22%; z-index: 2; pointer-events: none; opacity: 0; transition: opacity .3s, inset .5s var(--ease); }
@@ -33,9 +34,12 @@
 .reticle span:nth-child(3) { left: 0; bottom: 0; border-right: 0; border-top: 0; border-bottom-left-radius: 16px; }
 .reticle span:nth-child(4) { right: 0; bottom: 0; border-left: 0; border-top: 0; border-bottom-right-radius: 16px; }
 .view.found .reticle span { border-color: var(--c2); }
-.sweep { position: absolute; left: 3%; right: 3%; top: 0; height: 2px; border-radius: 2px; background: linear-gradient(90deg, transparent, #fff, transparent); box-shadow: 0 0 20px 5px rgba(255,255,255,.5); animation: sweep 2.2s ease-in-out infinite alternate; }
+/* Tia quét: chạy bằng transform (không đổi "top") để trình duyệt không phải tính lại bố cục mỗi khung hình */
+.sweep { position: absolute; left: 3%; right: 3%; top: 0; bottom: 0; animation: sweep 2.2s var(--ease-inout) infinite alternate; will-change: transform; }
+.sweep::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 2px; border-radius: 2px; background: linear-gradient(90deg, transparent, #fff, transparent); box-shadow: 0 0 18px 4px rgba(255,255,255,.45); }
+.view:not(.live) .sweep, .view.found .sweep { animation-play-state: paused; }
 .view.found .sweep { display: none; }
-@keyframes sweep { to { top: 100%; } }
+@keyframes sweep { to { transform: translate3d(0, 100%, 0); } }
 
 /* Trạng thái + thanh "giữ yên" */
 .chip-status {
