@@ -1,0 +1,593 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="theme-color" content="#F3F5F8" />
+<meta name="view-transition" content="same-origin" />
+<title>Monee — Mỗi tờ tiền một màu</title>
+<meta name="description" content="Monee nhận diện 9 mệnh giá tiền Việt Nam qua camera ngay trên trình duyệt, rồi đổi màu cả trang theo tờ tiền vừa thấy." />
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%237fe3ff'/%3E%3Cstop offset='.5' stop-color='%23b79cff'/%3E%3Cstop offset='1' stop-color='%23ffb3e1'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect x='4' y='10' width='56' height='44' rx='14' fill='%2316213A'/%3E%3Ccircle cx='32' cy='32' r='12' fill='none' stroke='url(%23g)' stroke-width='4'/%3E%3Ccircle cx='32' cy='32' r='4' fill='url(%23g)'/%3E%3C/svg%3E" />
+
+<!-- Chạy NGAY khi tải, trước khi trang hiện ra:
+     1. Tô màu theme đã lưu → không bị chớp màu.
+     2. Đọc địa chỉ (#/scan, #/quest…) để chỉ hiện đúng màn hình đó → không chớp sang trang chủ.
+     3. Gắn class "js" để CSS biết JS đang chạy. -->
+<script>
+(function () {
+  var r = document.documentElement;
+  r.classList.add("js");
+  try {
+    var t = JSON.parse(localStorage.getItem("monee_theme"));
+    if (t && t.c1) { r.style.setProperty("--c1", t.c1); r.style.setProperty("--c2", t.c2); r.style.setProperty("--c3", t.c3); }
+  } catch (e) {}
+  var ids = ["home", "about", "scan", "guide", "errors", "quest", "team"];
+  var alias = { "": "home", top: "home", play: "quest" };
+  var h = location.hash.replace(/^#\/?/, "").split(/[?/]/)[0];
+  h = h in alias ? alias[h] : h;
+  r.setAttribute("data-screen", ids.indexOf(h) < 0 ? "home" : h);
+})();
+</script>
+
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="css/base.css" />
+<link rel="stylesheet" href="css/glass.css" />
+<link rel="stylesheet" href="css/effects.css" />
+<link rel="stylesheet" href="css/camera.css" />
+<link rel="stylesheet" href="css/app.css" />
+</head>
+
+<body>
+<script src="js/nav.js"></script>
+
+<!-- Nền chất lỏng + hoa văn guilloché -->
+<div class="liquid-bg" aria-hidden="true"><i></i><i></i><i></i></div>
+<div class="scan-glow" aria-hidden="true"></div>
+<svg class="guil guil-bg" id="guil-bg" aria-hidden="true"></svg>
+<div id="live" class="sr" aria-live="polite"></div>
+
+<main id="main" tabindex="-1">
+
+  <!-- =====================================================
+       MÀN 1 · TRANG CHỦ — tổng quan + lối vào các chức năng
+       ===================================================== -->
+  <section class="screen hero" data-screen="home" id="home" aria-labelledby="hero-title">
+    <div class="wrap">
+      <div class="hero-grid">
+        <div class="hero-head">
+          <p class="kicker" data-intro>AI nhận diện tiền Việt Nam</p>
+          <h1 class="display" id="hero-title" aria-label="Mỗi tờ tiền một màu.">
+            <span class="line" data-split aria-hidden="true">Mỗi tờ tiền</span>
+            <span class="line outline" data-split aria-hidden="true">một màu.</span>
+          </h1>
+        </div>
+
+        <div class="orbit-wrap" data-intro>
+          <div class="orbit-stage" id="stage">
+            <div class="orbit" id="orbit">
+              <button class="orbit-core holo-rim" id="core" aria-label="Về màu mặc định">
+                <svg id="core-guil" aria-hidden="true"></svg>
+                <span id="core-v">monee</span>
+                <span id="core-sub">9 mệnh giá</span>
+              </button>
+            </div>
+          </div>
+          <p class="orbit-cap">Chạm một tờ để xem màu của nó. Phần này chỉ để xem màu, AI chưa tham gia.</p>
+          <button class="btn btn-sm btn-ghost" id="tilt-btn" hidden>Bật nghiêng điện thoại để xoay</button>
+        </div>
+
+        <div class="hero-body">
+          <p class="lede" data-intro>
+            Monee nhận ra 9 mệnh giá tiền Việt Nam, từ 1.000 đến 500.000 đồng, qua camera.
+            Thấy tờ nào, Monee đọc mệnh giá và nhuộm cả trang theo màu tờ đó. Mọi thứ chạy ngay trên máy bạn.
+          </p>
+          <div class="hero-cta" data-intro>
+            <a class="btn" href="#/scan">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 8V6a3 3 0 0 1 3-3h2M16 3h2a3 3 0 0 1 3 3v2M21 16v2a3 3 0 0 1-3 3h-2M8 21H6a3 3 0 0 1-3-3v-2"/><circle cx="12" cy="12" r="3.2"/></svg>
+              Quét tiền ngay
+            </a>
+            <a class="btn btn-ghost" href="#/quest">Chơi Monee Quest</a>
+          </div>
+        </div>
+      </div>
+
+      <!-- Lối vào các màn khác -->
+      <nav class="quick" aria-label="Khám phá Monee" data-intro>
+        <a class="qcard glass lift" href="#/about" style="--n1:#163F86;--n2:#3F7FE0">
+          <span class="q-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg></span>
+          <span><b>Cách hoạt động</b><small>Nhìn, đoán, rồi đổi màu</small></span>
+        </a>
+        <a class="qcard glass lift" href="#/guide" style="--n1:#1D5C36;--n2:#43A868">
+          <span class="q-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 16.5v-5M12 7.8v.01"/></svg></span>
+          <span><b>Hướng dẫn</b><small>Đưa tiền sao cho AI đoán đúng</small></span>
+        </a>
+        <a class="qcard glass lift" href="#/errors" style="--n1:#7A4C12;--n2:#D39A3A">
+          <span class="q-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 3.5 2.5 20h19z"/><path d="M12 10v4.5M12 17.3v.01"/></svg></span>
+          <span><b>AI sai khi nào?</b><small>Giới hạn và bộ thử</small></span>
+        </a>
+        <a class="qcard glass lift" href="#/team" style="--n1:#7D1F57;--n2:#D4579C">
+          <span class="q-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M16 4.6a3.5 3.5 0 0 1 0 6.8M18 14.5a6.5 6.5 0 0 1 3.5 5.5"/></svg></span>
+          <span><b>Nhóm làm Monee</b><small>Thành viên và mã QR</small></span>
+        </a>
+      </nav>
+    </div>
+  </section>
+
+  <!-- =====================================================
+       MÀN 2 · CÁCH HOẠT ĐỘNG
+       ===================================================== -->
+  <section class="screen" data-screen="about" id="about" aria-labelledby="about-title">
+    <div class="wrap">
+      <header class="scr-head" data-in>
+        <button class="round" data-back aria-label="Quay lại"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+        <h1 id="about-title">Monee hoạt động thế nào</h1>
+        <p>Từ lúc tờ tiền vào khung tới lúc trang đổi màu mất chưa tới một giây, và ảnh camera không rời khỏi máy bạn.</p>
+      </header>
+
+      <div class="seg" role="tablist" aria-label="Nội dung" data-in>
+        <span class="seg-pill" aria-hidden="true"></span>
+        <button role="tab" id="t-how" aria-controls="p-how" aria-selected="true">Cách hoạt động</button>
+        <button role="tab" id="t-who" aria-controls="p-who">Dành cho ai</button>
+      </div>
+
+      <div class="tab-panel" id="p-how" role="tabpanel" aria-labelledby="t-how" data-in>
+        <ol class="how-steps glass-strong">
+          <li class="how-line" aria-hidden="true"><i></i></li>
+          <li class="how-step">
+            <div class="how-no">1</div>
+            <h3>Camera nhìn thấy tờ tiền</h3>
+            <p>Bạn đưa tờ tiền vào khung ngắm. Trình duyệt chụp liên tục khoảng 9 khung hình mỗi giây.</p>
+          </li>
+          <li class="how-step">
+            <div class="how-no">2</div>
+            <h3>Model đoán ngay trên máy</h3>
+            <p>Model nhóm tự dạy trên Teachable Machine chấm điểm từng mệnh giá. Không ảnh nào được gửi lên mạng.</p>
+          </li>
+          <li class="how-step">
+            <div class="how-no">3</div>
+            <h3>Chắc chắn thì mới chốt</h3>
+            <p>Chỉ khi cùng một đáp án lặp lại liên tục trong nửa giây, Monee mới đọc mệnh giá và cho sóng màu lan ra.</p>
+          </li>
+        </ol>
+        <div class="scr-actions">
+          <a class="btn" href="#/scan">Thử quét tiền</a>
+          <a class="btn btn-ghost" href="#/guide">Xem hướng dẫn</a>
+        </div>
+      </div>
+
+      <div class="tab-panel" id="p-who" role="tabpanel" aria-labelledby="t-who" hidden>
+        <ul class="who-list">
+          <li class="glass lift" style="--n1:#163F86;--n2:#3F7FE0">
+            <span class="who-dot" aria-hidden="true"></span>
+            <h3>Người cần kiểm tiền nhanh</h3>
+            <p>Ở quầy hàng, ngoài chợ hay lúc trời tối: đưa tờ tiền qua camera thay vì nheo mắt đọc số.</p>
+          </li>
+          <li class="glass lift" style="--n1:#0F5466;--n2:#2BB0CF">
+            <span class="who-dot" aria-hidden="true"></span>
+            <h3>Du khách mới làm quen tiền Việt</h3>
+            <p>Nhiều tờ polymer cùng tông xanh, số lại nhiều chữ số 0. Monee đọc giúp mệnh giá ngay.</p>
+          </li>
+          <li class="glass lift" style="--n1:#7D1F57;--n2:#D4579C">
+            <span class="who-dot" aria-hidden="true"></span>
+            <h3>Người nhìn kém</h3>
+            <p>Bật chế độ đọc to ở màn Quét tiền để nghe mệnh giá bằng giọng tiếng Việt.</p>
+          </li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- =====================================================
+       MÀN 3 · QUÉT TIỀN
+       ===================================================== -->
+  <section class="screen" data-screen="scan" id="scan" aria-labelledby="scan-title">
+    <div class="wrap">
+      <header class="scr-head" data-in>
+        <button class="round" data-back aria-label="Quay lại"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+        <h1 id="scan-title">Quét tiền</h1>
+        <p>Đưa một tờ tiền vào khung. Khi AI chắc chắn, trang gợn sóng và đổi sang màu của tờ đó.</p>
+      </header>
+
+      <div class="scan-grid">
+        <!-- Khung camera -->
+        <div class="scanner glass-strong holo-rim" id="scanner" role="region" aria-label="Khung camera" data-in>
+          <div class="view" id="view">
+            <div class="idle" id="idle">
+              <svg id="idle-rosette" aria-hidden="true"></svg>
+              <strong>Camera đang tắt</strong>
+              <p>Hình ảnh chỉ được xử lý ngay trên máy bạn, không gửi đi đâu.</p>
+              <button class="btn btn-light" data-start>Bật camera</button>
+            </div>
+            <div class="reticle" aria-hidden="true"><span></span><span></span><span></span><span></span><div class="sweep"></div></div>
+            <div class="hold" aria-hidden="true"><i id="hold"></i></div>
+            <div class="chip-status"><span class="dot"></span><span id="status">Camera đang tắt</span></div>
+          </div>
+
+          <div class="model-box" id="model-box" hidden>
+            <label for="model-url">Dán link model Teachable Machine</label>
+            <input class="field" id="model-url" type="url" inputmode="url" placeholder="https://teachablemachine.withgoogle.com/models/..." />
+          </div>
+          <div class="controls">
+            <button class="btn" id="btn-start" data-start>Bật camera</button>
+            <button class="btn btn-ghost" id="btn-flip" disabled>Đổi camera</button>
+            <button class="btn btn-ghost" id="btn-stop" disabled>Tắt</button>
+          </div>
+          <p class="msg" id="msg" role="status"></p>
+        </div>
+
+        <!-- Kết quả -->
+        <div class="readout glass-strong" role="region" aria-label="Kết quả nhận diện" data-in>
+          <div class="rd-top">
+            <div>
+              <p class="rd-label" id="rd-label">Chưa có tờ nào</p>
+              <div class="rd-amount num" id="rd-amount">—</div>
+              <p class="rd-words" id="rd-words">Bật camera rồi đưa tiền vào khung</p>
+            </div>
+            <div class="ring" role="img" aria-label="Độ tin cậy của lớp cao nhất">
+              <svg viewBox="0 0 120 120" aria-hidden="true">
+                <defs><linearGradient id="ring-g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="var(--c1)"/><stop offset="1" stop-color="var(--c2)"/></linearGradient></defs>
+                <circle class="ring-track" cx="60" cy="60" r="52"/>
+                <circle class="val" id="ring-val" cx="60" cy="60" r="52" stroke-dasharray="326.7" stroke-dashoffset="326.7"/>
+              </svg>
+              <b class="num" id="ring-txt">0%</b>
+              <span>tin cậy</span>
+            </div>
+          </div>
+
+          <div class="rd-block">
+            <h3>AI đang đoán</h3>
+            <div id="pred-list"><p class="empty">Bật camera để xem AI đoán từng mệnh giá bao nhiêu phần trăm.</p></div>
+          </div>
+
+          <div class="rd-block">
+            <div class="setting">
+              <label for="thresh">Ngưỡng chắc chắn<small>AI phải đạt mức này mới chốt</small></label>
+              <span style="display:flex;align-items:center;gap:10px"><input type="range" id="thresh" min="50" max="95" step="5" /><b class="num" id="thresh-val">80%</b></span>
+            </div>
+            <div class="setting">
+              <span class="lbl" id="voice-lbl">Đọc to mệnh giá<small>Giọng tiếng Việt, hợp với người nhìn kém</small></span>
+              <button class="switch" id="voice" role="switch" aria-checked="false" aria-labelledby="voice-lbl"></button>
+            </div>
+          </div>
+
+          <div class="rd-block">
+            <h3>Vừa quét</h3>
+            <ul class="recent" id="recent"></ul>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- =====================================================
+       MÀN 4 · HƯỚNG DẪN
+       ===================================================== -->
+  <section class="screen" data-screen="guide" id="guide" aria-labelledby="guide-title">
+    <div class="wrap">
+      <header class="scr-head" data-in>
+        <button class="round" data-back aria-label="Quay lại"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+        <h1 id="guide-title">Hướng dẫn</h1>
+        <p>Đưa tiền thế nào cho AI đoán đúng. Lần đầu mất khoảng mười giây.</p>
+      </header>
+
+      <div class="seg" role="tablist" aria-label="Nội dung hướng dẫn" data-in>
+        <span class="seg-pill" aria-hidden="true"></span>
+        <button role="tab" id="t-steps" aria-controls="p-steps" aria-selected="true">Ba bước</button>
+        <button role="tab" id="t-tips" aria-controls="p-tips">Mẹo</button>
+        <button role="tab" id="t-names" aria-controls="p-names">Tự dạy model</button>
+      </div>
+
+      <div class="tab-panel" id="p-steps" role="tabpanel" aria-labelledby="t-steps" data-in>
+        <div class="stepper glass-strong holo-rim" role="region" aria-roledescription="carousel" aria-label="Ba bước dùng Monee">
+          <div class="g-track" id="g-track" tabindex="0">
+            <article class="slide" aria-roledescription="slide" aria-label="Bước 1 trên 3">
+              <div class="illu" aria-hidden="true">
+                <svg viewBox="0 0 400 300">
+                  <rect x="130" y="24" width="140" height="252" rx="26" fill="#fff" stroke="#16213A" stroke-width="4"/>
+                  <rect x="178" y="36" width="44" height="8" rx="4" fill="#16213A"/>
+                  <rect x="146" y="120" width="108" height="112" rx="16" fill="#F3F5F8" stroke="#16213A" stroke-width="2.5"/>
+                  <circle cx="200" cy="150" r="14" fill="none" stroke="#16213A" stroke-width="3"/><circle cx="200" cy="150" r="5" fill="#16213A"/>
+                  <text x="200" y="185" text-anchor="middle" font-size="11" font-weight="700" fill="#16213A">Cho phép dùng</text>
+                  <text x="200" y="199" text-anchor="middle" font-size="11" font-weight="700" fill="#16213A">camera?</text>
+                  <rect class="allow" x="202" y="204" width="46" height="20" rx="10" fill="#16213A"/>
+                  <text x="225" y="218" text-anchor="middle" font-size="9" font-weight="800" fill="#fff">Cho phép</text>
+                  <rect x="152" y="204" width="44" height="20" rx="10" fill="#fff" stroke="#16213A" stroke-width="1.5"/>
+                  <text x="174" y="218" text-anchor="middle" font-size="9" font-weight="700" fill="#16213A">Chặn</text>
+                  <g class="tap"><circle cx="228" cy="216" r="16" fill="rgba(22,33,58,.18)"/><circle cx="228" cy="216" r="7" fill="#16213A"/></g>
+                </svg>
+              </div>
+              <div>
+                <span class="no">1</span>
+                <h3>Bật camera, bấm Cho phép</h3>
+                <p>Ở màn <a href="#/scan">Quét tiền</a>, bấm <b>Bật camera</b>. Trình duyệt hỏi quyền dùng camera thì chọn <b>Cho phép</b>.</p>
+                <p>Trên điện thoại, dùng camera sau cho ảnh nét hơn. Lỡ bấm Chặn thì chạm biểu tượng ổ khoá cạnh thanh địa chỉ để mở lại.</p>
+              </div>
+            </article>
+
+            <article class="slide" aria-roledescription="slide" aria-label="Bước 2 trên 3">
+              <div class="illu" aria-hidden="true">
+                <svg viewBox="0 0 400 300">
+                  <line x1="40" y1="240" x2="370" y2="240" stroke="#16213A" stroke-width="2" stroke-dasharray="4 6" opacity=".4"/>
+                  <rect x="40" y="96" width="26" height="128" rx="8" fill="#fff" stroke="#16213A" stroke-width="4"/>
+                  <circle cx="66" cy="124" r="5" fill="#16213A"/>
+                  <path class="ray" d="M70 124 L190 100 M70 124 L190 200" stroke="#16213A" stroke-width="2" opacity=".5" fill="none"/>
+                  <g class="note-move">
+                    <rect x="186" y="92" width="16" height="116" rx="4" fill="url(#ng)"/>
+                    <defs><linearGradient id="ng" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2BB0CF"/><stop offset="1" stop-color="#0F5466"/></linearGradient></defs>
+                  </g>
+                  <g class="dist-15"><line x1="70" y1="258" x2="190" y2="258" stroke="#16213A" stroke-width="3"/><text x="130" y="282" text-anchor="middle" font-size="18" font-weight="900" fill="#16213A">15 cm</text></g>
+                  <g class="dist-25"><line x1="70" y1="258" x2="282" y2="258" stroke="#16213A" stroke-width="3"/><text x="226" y="282" text-anchor="middle" font-size="18" font-weight="900" fill="#16213A">25 cm</text></g>
+                </svg>
+              </div>
+              <div>
+                <span class="no">2</span>
+                <h3>Cầm tờ tiền cách 15–25 cm</h3>
+                <p>Gần quá thì mất góc, xa quá thì số mệnh giá bị nhỏ. Tờ tiền nên nằm gọn trong 4 góc của khung ngắm và thấy rõ con số.</p>
+                <p>Mỗi lần chỉ đưa <b>một tờ</b>, đặt trên nền trơn càng tốt.</p>
+              </div>
+            </article>
+
+            <article class="slide" aria-roledescription="slide" aria-label="Bước 3 trên 3">
+              <div class="illu" aria-hidden="true">
+                <svg viewBox="0 0 400 300">
+                  <path d="M200 20 l-26 34 h52 z" fill="#16213A"/><circle cx="200" cy="62" r="10" fill="#FFE7A3"/>
+                  <g class="tilt">
+                    <rect x="96" y="140" width="208" height="100" rx="12" fill="url(#tg)"/>
+                    <defs><linearGradient id="tg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7D1F57"/><stop offset="1" stop-color="#D4579C"/></linearGradient>
+                    <linearGradient id="gl" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".5" stop-color="#fff"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient></defs>
+                    <text x="200" y="202" text-anchor="middle" font-size="34" font-weight="900" fill="#fff">50.000</text>
+                    <rect class="glare" x="150" y="140" width="80" height="100" fill="url(#gl)"/>
+                  </g>
+                  <text x="320" y="130" font-size="16" font-weight="900" fill="#16213A">10–15°</text>
+                </svg>
+              </div>
+              <div>
+                <span class="no">3</span>
+                <h3>Giữ yên, nghiêng nhẹ nếu lóa</h3>
+                <p>Tiền polymer phản chiếu đèn trần thành vệt trắng che mất con số. Nghiêng tờ tiền <b>10–15°</b> là vệt lóa biến mất.</p>
+                <p>Giữ yên khoảng nửa giây. Khi AI chắc chắn, trang gợn sóng và đổi sang màu của tờ tiền.</p>
+              </div>
+            </article>
+          </div>
+
+          <div class="step-nav">
+            <div class="dots" id="dots" aria-label="Chọn bước"></div>
+            <span class="step-count" id="step-count" aria-live="polite">Bước 1/3</span>
+            <div class="arrows">
+              <button class="round" id="prev" aria-label="Bước trước"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+              <button class="round" id="next" aria-label="Bước sau"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="tab-panel" id="p-tips" role="tabpanel" aria-labelledby="t-tips" hidden>
+        <ul class="tips">
+          <li class="tip glass lift" style="--n1:#7A4C12;--n2:#D39A3A">
+            <span class="tip-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg></span>
+            <div><h3>Ánh sáng đều</h3><p>Đèn vàng làm lệch màu, nhất là các tờ xanh như 20.000 và 500.000. Đứng gần cửa sổ hoặc dưới đèn trắng.</p></div>
+          </li>
+          <li class="tip glass lift" style="--n1:#6B4B2E;--n2:#B98B5C">
+            <span class="tip-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h10"/></svg></span>
+            <div><h3>Vuốt phẳng tờ tiền</h3><p>Tờ gấp hoặc nhàu, nhất là 1.000, 2.000 và 5.000 bằng giấy cotton, dễ bị đoán lẫn với nhau.</p></div>
+          </li>
+          <li class="tip glass lift" style="--n1:#1D5C36;--n2:#43A868">
+            <span class="tip-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="4" y="7" width="16" height="10" rx="2"/><path d="M8 12h.01M16 12h.01"/></svg></span>
+            <div><h3>Mỗi lần một tờ</h3><p>Hai tờ cùng lúc trong khung làm AI chia điểm cho cả hai và không chốt được.</p></div>
+          </li>
+          <li class="tip glass lift" style="--n1:#163F86;--n2:#3F7FE0">
+            <span class="tip-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 3v3M12 18v3M3 12h3M18 12h3"/><circle cx="12" cy="12" r="5"/></svg></span>
+            <div><h3>Chỉnh ngưỡng chắc chắn</h3><p>Ở màn Quét tiền, kéo ngưỡng lên nếu AI hay chốt nhầm, kéo xuống nếu AI chốt quá chậm.</p></div>
+          </li>
+        </ul>
+      </div>
+
+      <div class="tab-panel" id="p-names" role="tabpanel" aria-labelledby="t-names" hidden>
+        <div class="names glass-strong">
+          <p class="sub-lede">Monee đọc mệnh giá từ <b>tên lớp</b> bạn đặt trên Teachable Machine. Tên phải có con số, nếu không web không biết đó là tờ nào.</p>
+          <table class="ntable">
+            <thead><tr><th>Tên lớp</th><th>Kết quả</th><th>Vì sao</th></tr></thead>
+            <tbody>
+              <tr><td><code>1k</code> · <code>500k</code> · <code>500000</code> · <code>500.000</code></td><td class="ok">Tiền Việt</td><td>Có con số mệnh giá; chữ k nghĩa là nghìn</td></tr>
+              <tr><td><code>USD_100</code> · <code>EUR_50</code> · <code>CNY_20</code></td><td class="ok">Ngoại tệ</td><td>Mã tiền + mệnh giá. Có USD (1–100), EUR (5–500), CNY (1–100)</td></tr>
+              <tr><td><code>Vật lạ</code> · <code>OTHER</code> · <code>Nền</code></td><td class="ok">Lớp vật lạ</td><td>Monee hiểu đây không phải tiền</td></tr>
+              <tr><td><code>Class 1</code> · <code>Tờ xanh</code></td><td class="bad">Không đọc được</td><td>Không có số, không biết mệnh giá</td></tr>
+              <tr><td><code>300k</code> · <code>USD_3</code></td><td class="bad">Không đọc được</td><td>Không có tờ tiền mệnh giá đó</td></tr>
+            </tbody>
+          </table>
+          <p class="sub-lede" style="margin:18px 0 0">Nên có thêm lớp <b>Vật lạ</b> với ảnh bàn tay, mặt bàn, thẻ, giấy in màu. Teachable Machine luôn chọn một lớp, nên thiếu lớp này thì thứ gì đưa vào cũng bị đoán thành tiền.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- =====================================================
+       MÀN 5 · AI SAI KHI NÀO
+       ===================================================== -->
+  <section class="screen" data-screen="errors" id="errors" aria-labelledby="errors-title">
+    <div class="wrap">
+      <header class="scr-head" data-in>
+        <button class="round" data-back aria-label="Quay lại"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+        <h1 id="errors-title">AI sai khi nào?</h1>
+        <p>Những tình huống Monee hay đoán sai mà nhóm tìm ra khi chạy bộ thử, kèm lý do nhóm nghĩ tới.</p>
+      </header>
+
+      <div class="seg" role="tablist" aria-label="Nội dung" data-in>
+        <span class="seg-pill" aria-hidden="true"></span>
+        <button role="tab" id="t-cases" aria-controls="p-cases" aria-selected="true">Các trường hợp sai</button>
+        <button role="tab" id="t-versions" aria-controls="p-versions">Phiên bản 1 và 2</button>
+      </div>
+
+      <div class="tab-panel" id="p-cases" role="tabpanel" aria-labelledby="t-cases" data-in>
+        <div class="banner glass-strong" id="todo-banner" hidden>
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#b45309" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 3.5 2.5 20h19z"/><path d="M12 10v4.5M12 17.3v.01"/></svg>
+          <span id="todo-text"></span>
+        </div>
+        <p class="sub-lede">Chạm vào từng thẻ để lật xem vì sao.</p>
+        <ul class="cards" id="cards"></ul>
+      </div>
+
+      <div class="tab-panel" id="p-versions" role="tabpanel" aria-labelledby="t-versions" hidden>
+        <p class="sub-lede">Cùng một bộ thử, chạy trên web với model trước và sau khi nhóm sửa. Mỗi lần thử được tính đúng nếu lớp có tỉ lệ cao nhất đúng là thứ đang đưa vào; với vật lạ, đúng khi AI không nhận nó thành tờ tiền.</p>
+        <div class="chart-wrap">
+          <div class="chart glass-strong" id="chart" role="region" aria-label="Biểu đồ tỉ lệ đúng"></div>
+          <div class="side">
+            <section class="glass-strong" id="fix-box">
+              <h3>Phiên bản 2 đã sửa gì</h3>
+              <p id="fix-note"></p>
+            </section>
+            <section class="glass">
+              <h3>Bạn làm Monee sai được không?</h3>
+              <ul>
+                <li>Che mất nửa tờ tiền</li>
+                <li>Gấp đôi tờ tiền dưới đèn vàng</li>
+                <li>Đưa phiếu giảm giá in màu</li>
+                <li>Đưa hai tờ cùng lúc</li>
+              </ul>
+              <a class="btn btn-sm" href="#/scan">Thử ở màn Quét tiền</a>
+              <a class="btn btn-sm btn-ghost" id="sheets-btn" target="_blank" rel="noopener" hidden>Xem bảng tự thử</a>
+            </section>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- =====================================================
+       MÀN 6 · MONEE QUEST (màn chơi)
+       ===================================================== -->
+  <section class="screen" data-screen="quest" id="quest" aria-labelledby="quest-title">
+    <div class="wrap">
+      <header class="scr-head" data-in>
+        <button class="round" data-back aria-label="Quay lại"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+        <h1 id="quest-title">Monee Quest</h1>
+        <p>Đưa từng tờ tiền vào camera, AI nhận ra tờ nào thì ô đó mở khóa.</p>
+      </header>
+
+      <div class="q-grid">
+        <div class="q-side" data-in>
+          <!-- Camera nhỏ -->
+          <div class="q-cam scanner glass holo-rim" id="q-scanner" role="region" aria-label="Camera">
+            <div class="view" id="q-view">
+              <div class="idle" id="q-idle">
+                <strong>Camera đang tắt</strong>
+                <p>Bấm Bắt đầu để bật camera và vào ván.</p>
+                <button class="btn btn-sm btn-light" id="q-idle-start">Chỉ bật camera</button>
+              </div>
+              <div class="reticle" aria-hidden="true"><span></span><span></span><span></span><span></span><div class="sweep"></div></div>
+              <div class="hold" aria-hidden="true"><i id="q-hold"></i></div>
+              <div class="chip-status"><span class="dot"></span><span id="q-status">Camera đang tắt</span></div>
+            </div>
+            <div class="q-cam-ctl">
+              <button class="btn btn-ghost btn-sm" id="q-flip" disabled>Đổi camera</button>
+              <button class="btn btn-ghost btn-sm" id="q-stop" disabled>Tắt</button>
+            </div>
+            <p class="cam-msg" id="q-cam-msg" role="status"></p>
+          </div>
+
+          <!-- Thống kê -->
+          <div class="q-stats glass" role="region" aria-label="Tiến độ">
+            <p class="mode" id="q-mode">Sưu tầm</p>
+            <div class="q-count num" id="q-count">0<span>/9</span></div>
+            <div class="q-bar"><i id="q-bar"></i></div>
+            <dl class="q-dl">
+              <div><dt id="q-time-label">Thời gian</dt><dd class="num" id="q-time">00:00</dd></div>
+              <div><dt>Kỷ lục</dt><dd class="num" id="q-best">Chưa có</dd></div>
+              <div><dt>AI đang thấy</dt><dd class="num" id="q-guess" style="font-size:15px">—</dd></div>
+            </dl>
+            <p class="q-left" id="q-left">Chọn chế độ rồi bấm Bắt đầu.</p>
+            <button class="btn btn-ghost btn-sm" id="btn-restart">Chơi lại từ đầu</button>
+          </div>
+        </div>
+
+        <!-- Bảng 9 ô -->
+        <div class="q-board-wrap glass-strong" role="region" aria-label="Bảng 9 mệnh giá" data-in>
+          <ol class="board" id="board"></ol>
+
+          <div class="q-overlay" id="ov-ready">
+            <div class="ready-card">
+              <h2>Sẵn sàng mở khóa?</h2>
+              <p>Chín ô đang khóa. AI nhận ra tờ tiền nào trước camera thì ô đó mở.</p>
+              <div class="modes" role="radiogroup" aria-label="Chế độ chơi">
+                <button class="mode-btn" role="radio" data-mode="collect"><b>Sưu tầm</b><span>Mở đủ 9 ô, càng nhanh càng tốt.</span></button>
+                <button class="mode-btn" role="radio" data-mode="blitz"><b>Thử thách 60 giây</b><span>Mở được bao nhiêu ô trong một phút?</span></button>
+              </div>
+              <button class="btn" id="btn-begin">Bắt đầu</button>
+              <p class="ai-note">Cần tiền thật. Trò chơi chỉ chạy theo kết quả AI nhận diện qua camera.</p>
+            </div>
+          </div>
+          <div class="q-overlay" id="ov-count" hidden><span id="count-num" aria-live="assertive">3</span></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- =====================================================
+       MÀN 7 · NHÓM
+       ===================================================== -->
+  <section class="screen" data-screen="team" id="team" aria-labelledby="team-title">
+    <div class="wrap">
+      <header class="scr-head" data-in>
+        <button class="round" data-back aria-label="Quay lại"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+        <h1 id="team-title">Nhóm làm Monee</h1>
+        <p>Mỗi thành viên cùng chụp ảnh tiền để dạy AI, tự chạy phần bộ thử của mình và góp code trên GitHub.</p>
+      </header>
+
+      <div class="seg" role="tablist" aria-label="Nội dung" data-in>
+        <span class="seg-pill" aria-hidden="true"></span>
+        <button role="tab" id="t-members" aria-controls="p-members" aria-selected="true">Thành viên</button>
+        <button role="tab" id="t-uses" aria-controls="p-uses">Dùng AI vào việc gì</button>
+        <button role="tab" id="t-qr" aria-controls="p-qr">Mở trên điện thoại</button>
+      </div>
+
+      <div class="tab-panel" id="p-members" role="tabpanel" aria-labelledby="t-members" data-in>
+        <ul class="members" id="members"></ul>
+        <p class="course">Đồ án 2, môn Nhập môn Công nghệ Thông tin (CSC00004). Giảng viên: Trần Huy Bân, Bùi Trường Giang. Khoa Công nghệ Thông tin, Trường ĐH Khoa học Tự nhiên, ĐHQG-HCM. Mã nguồn trên <a id="repo-link" href="#" target="_blank" rel="noopener">GitHub</a>.</p>
+      </div>
+
+      <div class="tab-panel" id="p-uses" role="tabpanel" aria-labelledby="t-uses" hidden>
+        <div class="uses-card glass-strong">
+          <p class="sub-lede">Đề cho phép dùng AI, chỉ cần ghi rõ dùng vào đâu.</p>
+          <ul class="uses" id="uses"></ul>
+        </div>
+      </div>
+
+      <div class="tab-panel" id="p-qr" role="tabpanel" aria-labelledby="t-qr" hidden>
+        <div class="qr-panel glass-strong holo-rim" role="region" aria-labelledby="qr-title">
+          <div class="qr-box" id="qr" role="img" aria-label="Mã QR mở Monee"></div>
+          <div>
+            <h2 id="qr-title">Quét để thử trên điện thoại</h2>
+            <p class="muted">Monee chạy hoàn toàn trên trình duyệt. Ảnh camera không rời khỏi máy bạn.</p>
+            <p class="qr-url" id="qr-url"></p>
+            <div class="qr-actions">
+              <button class="btn" id="copy">Sao chép link</button>
+              <a class="btn btn-ghost" id="repo" target="_blank" rel="noopener">Mã nguồn trên GitHub</a>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<!-- Hộp thoại kết quả Quest -->
+<dialog class="sheet" id="dlg-done" aria-labelledby="done-title">
+  <div class="sheet-card glass-strong">
+    <p class="mode" id="done-mode">Sưu tầm</p>
+    <div id="done-main" class="num">00:00</div>
+    <p id="done-unit">để mở đủ 9 ô</p>
+    <p id="done-title">Danh hiệu</p>
+    <p id="done-best"></p>
+    <div class="dlg-actions">
+      <button class="btn" id="done-again">Chơi ván mới</button>
+      <button class="btn btn-ghost" data-close>Đóng</button>
+    </div>
+  </div>
+</dialog>
+
+<script type="module" src="js/app.js"></script>
+</body>
+</html>
