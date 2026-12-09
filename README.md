@@ -38,3 +38,4 @@ AI điều khiển Web (Tính năng mở rộng):
 Máy đếm & Quy đổi tiền tự động: Cộng dồn tổng tiền VND và đọc tổng kết quả.
 
 Mini-game Quầy đổi tiền siêu tốc (60s): Thử thách đưa đúng tờ tiền để đạt mục tiêu quy đổi, báo trả lố và lưu điểm kỷ lục.
+heloo
