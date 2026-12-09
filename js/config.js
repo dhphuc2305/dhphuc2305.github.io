@@ -14,7 +14,7 @@ export const CONFIG = {
   MODEL_URL: "https://teachablemachine.withgoogle.com/models/JIOfcebrC/",
 
   // Link repo GitHub công khai của nhóm
-  REPO_URL: "https://github.com/dhphuc2305/monee",
+  REPO_URL: "https://github.com/dhphuc2305/dhphuc2305.github.io",
 
   // Link Google Sheets "bảng tự thử" (nhớ mở quyền xem). Để trống thì web không hiện nút.
   SHEETS_URL: "",
