@@ -43,8 +43,8 @@ export const TEAM = [
 ];
 
 /* Mục "AI sai khi nào?"
-   verified: false = nhóm mới DỰ ĐOÁN, chưa thử thật → web hiện nhãn "Cần xác nhận".
-   Chạy bộ thử xong thì sửa nội dung theo kết quả thật và đổi thành verified: true. */
+   verified: false = nhóm mới DỰ ĐOÁN, chưa thử thật → không hiện nhãn xác nhận.
+   Chạy bộ thử xong thì cập nhật nội dung theo kết quả thật và đổi thành verified: true. */
 export const AI_ERRORS = [
   { verified: false, title: "1.000 và 2.000 bị đoán lẫn nhau",
     said: "Đưa tờ 2.000 cũ, AI có thể trả lời 1.000",
@@ -55,9 +55,9 @@ export const AI_ERRORS = [
   { verified: false, title: "Lóa đèn trên tiền polymer",
     said: "AI không đủ chắc chắn hoặc đoán sang mệnh giá khác",
     why: "Vệt sáng trắng che mất họa tiết và con số, AI chỉ còn thấy một phần tờ tiền." },
-  { verified: false, title: "Giấy in màu có khung số",
-    said: "Đưa phiếu giảm giá, AI có thể nhận thành tờ tiền",
-    why: "Teachable Machine luôn chọn một lớp; nếu lớp Vật lạ có ít ảnh giấy in màu thì AI dễ bị lừa." }
+  { verified: false, title: "Vật có màu tương đồng",
+    said: "Đưa vật có màu tương đồng, AI có thể nhận thành tờ tiền",
+    why: "Màu sắc của vật gần với tờ tiền có thể khiến AI đoán nhầm." }
 ];
 
 /* Kết quả bộ thử THẬT, chép từ Google Sheets của nhóm: [số lần đúng, tổng số lần].

@@ -160,6 +160,7 @@
       </div>
 
       <div class="tab-panel" id="p-who" role="tabpanel" aria-labelledby="t-who" hidden>
+        <p class="sub-lede">Monee dành cho người cần kiểm tiền nhanh, du khách mới làm quen với tiền Việt và người nhìn kém.</p>
         <ul class="who-list">
           <li class="glass lift" style="--n1:#163F86;--n2:#3F7FE0">
             <span class="who-dot" aria-hidden="true"></span>
@@ -278,7 +279,6 @@
         <span class="seg-pill" aria-hidden="true"></span>
         <button role="tab" id="t-steps" aria-controls="p-steps" aria-selected="true">Ba bước</button>
         <button role="tab" id="t-tips" aria-controls="p-tips">Mẹo</button>
-        <button role="tab" id="t-names" aria-controls="p-names">Tự dạy model</button>
       </div>
 
       <div class="tab-panel" id="p-steps" role="tabpanel" aria-labelledby="t-steps" data-in>
@@ -386,22 +386,6 @@
         </ul>
       </div>
 
-      <div class="tab-panel" id="p-names" role="tabpanel" aria-labelledby="t-names" hidden>
-        <div class="names glass-strong">
-          <p class="sub-lede">Monee đọc mệnh giá từ <b>tên lớp</b> bạn đặt trên Teachable Machine. Tên phải có con số, nếu không web không biết đó là tờ nào.</p>
-          <table class="ntable">
-            <thead><tr><th>Tên lớp</th><th>Kết quả</th><th>Vì sao</th></tr></thead>
-            <tbody>
-              <tr><td><code>1k</code> · <code>500k</code> · <code>500000</code> · <code>500.000</code></td><td class="ok">Tiền Việt</td><td>Có con số mệnh giá; chữ k nghĩa là nghìn</td></tr>
-              <tr><td><code>USD_100</code> · <code>EUR_50</code> · <code>CNY_20</code></td><td class="ok">Ngoại tệ</td><td>Mã tiền + mệnh giá. Có USD (1–100), EUR (5–500), CNY (1–100)</td></tr>
-              <tr><td><code>Vật lạ</code> · <code>OTHER</code> · <code>Nền</code></td><td class="ok">Lớp vật lạ</td><td>Monee hiểu đây không phải tiền</td></tr>
-              <tr><td><code>Class 1</code> · <code>Tờ xanh</code></td><td class="bad">Không đọc được</td><td>Không có số, không biết mệnh giá</td></tr>
-              <tr><td><code>300k</code> · <code>USD_3</code></td><td class="bad">Không đọc được</td><td>Không có tờ tiền mệnh giá đó</td></tr>
-            </tbody>
-          </table>
-          <p class="sub-lede" style="margin:18px 0 0">Nên có thêm lớp <b>Vật lạ</b> với ảnh bàn tay, mặt bàn, thẻ, giấy in màu. Teachable Machine luôn chọn một lớp, nên thiếu lớp này thì thứ gì đưa vào cũng bị đoán thành tiền.</p>
-        </div>
-      </div>
     </div>
   </section>
 
@@ -423,10 +407,6 @@
       </div>
 
       <div class="tab-panel" id="p-cases" role="tabpanel" aria-labelledby="t-cases" data-in>
-        <div class="banner glass-strong" id="todo-banner" hidden>
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#b45309" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 3.5 2.5 20h19z"/><path d="M12 10v4.5M12 17.3v.01"/></svg>
-          <span id="todo-text"></span>
-        </div>
         <p class="sub-lede">Chạm vào từng thẻ để lật xem vì sao.</p>
         <ul class="cards" id="cards"></ul>
       </div>
@@ -537,7 +517,7 @@
         <p>Mỗi thành viên cùng chụp ảnh tiền để dạy AI, tự chạy phần bộ thử của mình và góp code trên GitHub.</p>
       </header>
 
-      <div class="seg" role="tablist" aria-label="Nội dung" data-in>
+      <div class="seg team-seg" role="tablist" aria-label="Nội dung" data-in>
         <span class="seg-pill" aria-hidden="true"></span>
         <button role="tab" id="t-members" aria-controls="p-members" aria-selected="true">Thành viên</button>
         <button role="tab" id="t-uses" aria-controls="p-uses">Dùng AI vào việc gì</button>

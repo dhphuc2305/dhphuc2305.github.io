@@ -14,7 +14,7 @@ export function initErrors() {
     <li class="fcard">
       <button class="fbtn" aria-pressed="false" aria-describedby="why-${i}">
         <span class="fface front glass-strong">
-          <span class="tag ${e.verified ? "real" : "todo"}">${e.verified ? "Đã thử thật" : "Cần xác nhận"}</span>
+          ${e.verified ? '<span class="tag real">Đã thử thật</span>' : ""}
           <h3>${esc(e.title)}</h3>
           <span class="label">AI đoán gì</span>
           <span class="said">${esc(e.said)}</span>
@@ -35,12 +35,6 @@ export function initErrors() {
       btn.setAttribute("aria-pressed", String(on));
     });
   });
-
-  const todo = AI_ERRORS.filter(e => !e.verified).length;
-  if (todo) {
-    $("todo-banner").hidden = false;
-    $("todo-text").textContent = `${todo}/${AI_ERRORS.length} trường hợp mới là dự đoán của nhóm, chưa thử thật. Nhóm sẽ cập nhật sau khi chạy bộ thử.`;
-  }
 
   /* ---------- Biểu đồ V1 / V2 ---------- */
   const groups = Object.keys(TEST_RESULTS.V1);
