@@ -400,39 +400,9 @@
         <p>Những tình huống Monee hay đoán sai mà nhóm tìm ra khi chạy bộ thử, kèm lý do nhóm nghĩ tới.</p>
       </header>
 
-      <div class="seg" role="tablist" aria-label="Nội dung" data-in>
-        <span class="seg-pill" aria-hidden="true"></span>
-        <button role="tab" id="t-cases" aria-controls="p-cases" aria-selected="true">Các trường hợp sai</button>
-        <button role="tab" id="t-versions" aria-controls="p-versions">Phiên bản 1 và 2</button>
-      </div>
-
-      <div class="tab-panel" id="p-cases" role="tabpanel" aria-labelledby="t-cases" data-in>
+      <div role="region" aria-label="Các trường hợp AI nhận diện sai" data-in>
         <p class="sub-lede">Chạm vào từng thẻ để lật xem vì sao.</p>
         <ul class="cards" id="cards"></ul>
-      </div>
-
-      <div class="tab-panel" id="p-versions" role="tabpanel" aria-labelledby="t-versions" hidden>
-        <p class="sub-lede">Cùng một bộ thử, chạy trên web với model trước và sau khi nhóm sửa. Mỗi lần thử được tính đúng nếu lớp có tỉ lệ cao nhất đúng là thứ đang đưa vào; với vật lạ, đúng khi AI không nhận nó thành tờ tiền.</p>
-        <div class="chart-wrap">
-          <div class="chart glass-strong" id="chart" role="region" aria-label="Biểu đồ tỉ lệ đúng"></div>
-          <div class="side">
-            <section class="glass-strong" id="fix-box">
-              <h3>Phiên bản 2 đã sửa gì</h3>
-              <p id="fix-note"></p>
-            </section>
-            <section class="glass">
-              <h3>Bạn làm Monee sai được không?</h3>
-              <ul>
-                <li>Che mất nửa tờ tiền</li>
-                <li>Gấp đôi tờ tiền dưới đèn vàng</li>
-                <li>Đưa phiếu giảm giá in màu</li>
-                <li>Đưa hai tờ cùng lúc</li>
-              </ul>
-              <a class="btn btn-sm" href="#/scan">Thử ở màn Quét tiền</a>
-              <a class="btn btn-sm btn-ghost" id="sheets-btn" target="_blank" rel="noopener" hidden>Xem bảng tự thử</a>
-            </section>
-          </div>
-        </div>
       </div>
     </div>
   </section>

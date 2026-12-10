@@ -1,9 +1,8 @@
 /* =========================================================
    errors.js — phần "AI sai khi nào?"
-   Mọi nội dung lấy từ config.js (AI_ERRORS, TEST_RESULTS, FIX_NOTE, SHEETS_URL).
-   Chưa có số liệu thật thì hiện lời nhắc, KHÔNG vẽ số giả.
+   Nội dung lấy từ config.js (AI_ERRORS).
    ========================================================= */
-import { CONFIG, AI_ERRORS, TEST_RESULTS, FIX_NOTE } from "./config.js";
+import { AI_ERRORS } from "./config.js";
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -36,34 +35,4 @@ export function initErrors() {
     });
   });
 
-  /* ---------- Biểu đồ V1 / V2 ---------- */
-  const groups = Object.keys(TEST_RESULTS.V1);
-  const hasData = groups.some(g => TEST_RESULTS.V1[g][1] || TEST_RESULTS.V2[g][1]);
-  const pct = ([ok, total]) => total ? Math.round(ok / total * 100) : 0;
-
-  if (!hasData) {
-    $("chart").innerHTML = `
-      <h3 style="margin-bottom:12px">Tỉ lệ đúng theo tình huống</h3>
-      <div class="empty-chart">Chưa có số liệu. Sau khi chạy bộ thử trên web, nhóm điền <code>[số lần đúng, tổng số lần]</code>
-      vào <code>TEST_RESULTS</code> trong <code>js/config.js</code>, biểu đồ sẽ tự vẽ.</div>`;
-  } else {
-    const sum = ver => groups.reduce((a, g) => [a[0] + TEST_RESULTS[ver][g][0], a[1] + TEST_RESULTS[ver][g][1]], [0, 0]);
-    const rows = groups.map(g => [g, TEST_RESULTS.V1[g], TEST_RESULTS.V2[g]]).concat([["Tổng cộng", sum("V1"), sum("V2")]]);
-    const bar = (tag, cls, r) => `<div class="cb ${cls}"><span>${tag}</span><span class="tr"><i style="--w:${pct(r)}%"></i></span><span class="val">${r[1] ? pct(r) + "%" : "—"}</span></div>`;
-    $("chart").innerHTML = `
-      <h3 style="margin-bottom:12px">Tỉ lệ đúng theo tình huống</h3>
-      <div class="legend"><span><i style="background:#9aa6bf"></i>Phiên bản 1</span><span><i style="background:linear-gradient(90deg,var(--c1),var(--c2))"></i>Phiên bản 2</span></div>
-      ${rows.map(([g, a, b]) => `
-        <div class="cg">
-          <div class="cg-head">${esc(g)}<span>${a[0]}/${a[1]} → ${b[0]}/${b[1]}</span></div>
-          ${bar("V1", "v1", a)}${bar("V2", "v2", b)}
-        </div>`).join("")}`;
-    // Thanh chạy dài ra khi cuộn tới biểu đồ
-    new IntersectionObserver((es, obs) => {
-      es.forEach(e => { if (e.isIntersecting) { e.target.classList.add("drawn"); obs.disconnect(); } });
-    }, { threshold: 0.3 }).observe($("chart"));
-  }
-
-  $("fix-note").textContent = FIX_NOTE || "Nhóm sẽ ghi rõ sau khi làm phiên bản 2 (ví dụ: thêm lớp Vật lạ, thêm ảnh gấp mép và đèn vàng).";
-  if (CONFIG.SHEETS_URL) { $("sheets-btn").hidden = false; $("sheets-btn").href = CONFIG.SHEETS_URL; }
 }

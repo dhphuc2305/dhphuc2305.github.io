@@ -16,9 +16,6 @@ export const CONFIG = {
   // Link repo GitHub công khai của nhóm
   REPO_URL: "https://github.com/dhphuc2305/dhphuc2305.github.io",
 
-  // Link Google Sheets "bảng tự thử" (nhớ mở quyền xem). Để trống thì web không hiện nút.
-  SHEETS_URL: "",
-
   // AI phải đoán cùng 1 mệnh giá bao nhiêu lần liên tiếp mới "chốt" (mỗi lần ≈ 0,11 giây)
   STABLE_FRAMES: 5,
 
@@ -59,16 +56,6 @@ export const AI_ERRORS = [
     said: "Đưa vật có màu tương đồng, AI có thể nhận thành tờ tiền",
     why: "Màu sắc của vật gần với tờ tiền có thể khiến AI đoán nhầm." }
 ];
-
-/* Kết quả bộ thử THẬT, chép từ Google Sheets của nhóm: [số lần đúng, tổng số lần].
-   Để [0, 0] khi chưa thử → biểu đồ hiện lời nhắc, không bao giờ vẽ số giả. */
-export const TEST_RESULTS = {
-  V1: { "Bình thường": [0, 0], "Điều kiện khác": [0, 0], "Vật lạ": [0, 0] },
-  V2: { "Bình thường": [0, 0], "Điều kiện khác": [0, 0], "Vật lạ": [0, 0] }
-};
-
-// Ghi rõ phiên bản 2 đã sửa gì. Ví dụ: "Thêm 60 ảnh gấp mép, đèn vàng; thêm lớp Vật lạ 80 ảnh."
-export const FIX_NOTE = "";
 
 /* Nhóm đã dùng AI vào việc gì (hiện ở trang Nhóm). Sửa cho đúng với thực tế của nhóm. */
 export const AI_USAGE = [
