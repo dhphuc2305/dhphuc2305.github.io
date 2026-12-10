@@ -26,17 +26,7 @@ Các tình huống trong `#/errors` hiện là giả thuyết minh họa, chưa 
 
 Monee tải model Teachable Machine và thực hiện dự đoán trong trình duyệt. Mặc định, `js/config.js` trỏ đến model Teachable Machine `JIOfcebrC`, được ghi chú là có 9 mệnh giá Việt Nam và lớp nhiễu.
 
-Code có thể hiểu tên lớp cho tiền Việt Nam, USD, EUR và CNY. Tuy nhiên, ứng dụng chỉ nhận diện được những lớp thực sự có trong model đang dùng:
-
-| Tiền | Ví dụ tên lớp |
-|---|---|
-| Việt Nam | `1k`, `500k`, `500000`, `VND_500000` |
-| USD | `USD_100`, `100 dollar`, `$100` |
-| EUR | `EUR_50`, `50 euro`, `€50` |
-| CNY | `CNY_20`, `RMB 20`, `¥20` |
-| Vật không phải tiền | `Vật lạ`, `nhiễu`, `OTHER`, `Vat_la` |
-
-Model có sẵn trong thư mục `model/` gồm 9 mệnh giá Việt Nam, 6 mệnh giá USD (1, 2, 5, 10, 50, 100) và lớp `Vat_la`. Báo cáo ghi nhận độ chính xác **89% trên 372 ảnh kiểm tra chưa dùng để huấn luyện**; đây là kết quả trên tập ảnh, không phải cam kết độ chính xác khi quét tiền thật. Xem [model/report.json](model/report.json) để biết kết quả từng lớp và các nhầm lẫn.
+Model có sẵn trong thư mục `model/` gồm 9 mệnh giá Việt Nam, và lớp `Vat_la`. Báo cáo ghi nhận độ chính xác **83% trên 48 ảnh kiểm tra chưa dùng để huấn luyện**
 
 ### Cập nhật dữ liệu hoặc thêm lớp
 
